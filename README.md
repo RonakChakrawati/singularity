@@ -69,7 +69,7 @@ Notes:
 - Keep commits small and descriptive (for example `feat:`, `fix:`, `docs:`, `test:`, `refactor:`).
 - Open a pull request with a short summary, test/validation notes, and any risks or follow-up items.
 - A PR should be reviewed before merge; Member 2's C++ work is validated independently by Member 3.
-- Do not commit raw/private data, credentials, or generated binaries. Follow the organiser's Git + Data Guide and applicable data-access terms.
+- Do not commit raw/private data, credentials, or generated binaries. Follow the organiser's Git + Data Guide and applicable data-access termss.
 
 ## Current Project Status
 
