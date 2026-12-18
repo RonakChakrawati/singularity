@@ -1,1 +1,10 @@
 .REFERENCE.md
+
+
+# C++ build artifacts
+cpp/build/
+cpp/exchange
+cpp/src/main
+
+# Compiled object files
+*.o
