@@ -1,11 +1,12 @@
 # Validation
 
-Initial validation plan for the Singularity C++ exchange component. No tests have been executed; no pass/fail result is claimed.
+Validation plan and build-verification record for the Singularity C++ exchange component. No functional engine tests have been executed; no functional pass/fail result is claimed.
 
-**Last updated:** 2026-12-17  
+**Last updated:** 2026-12-19  
 **Component:** C++ order model / limit order book (Member 2)  
 **Scope:** Order lifecycle, insertion, best bid/ask, FIFO matching, cancellation, and rejection behavior as implemented in future C++ code. Out of scope for now: Python data pipeline, backtester, market-making bot, simulation session runner, and Python–C++ integration.  
-**Current implementation status:** Scaffold and initial design documentation only (`b91f66c`, `7e1e616`). No working C++ implementation or test harness exists.  
+**Current implementation status:** Scaffold and initial design documentation (`b91f66c`, `7e1e616`) plus Week 1 Day 1 C++ foundation (2026-12-19, uncommitted on `feature/trading-engine`): core `Side`, `OrderStatus` and `Order` types, initial `cpp/src/main.cpp`, and CMake 3.16 / C++17 `exchange` target with `include` directory. No limit order book, matching engine, cancellation, execution reports, functional test harness or unit tests exist.  
+**Build verification:** Local direct compile and CMake configure/build were reported successful; details are in **Evidence / Run Record**. This is not functional validation.  
 **Independent validator:** Member 3 (review not performed)
 
 ## Acceptance Criteria
@@ -37,17 +38,18 @@ Expected results are derived from the design rules, not from program output.
 
 | Field | Value |
 |---|---|
-| Date run | Not run |
-| Build environment | Not recorded |
-| Compiler / toolchain | Not recorded |
-| CMake / test command | Not run |
-| Commit reference | `7e1e616` (docs/scaffold state); implementation commit TBD |
-| Independent validator | Member 3 |
-| Observed output | Not run |
-| Evidence link / log | Not available |
+| Date run | 2026-12-19 (user-reported build verification) |
+| Build environment | macOS (user-reported) |
+| Compiler / toolchain | AppleClang `21.0.0.21000401`, C++17 (user-reported) |
+| CMake / test command | Build only: `g++ -std=c++17 -I include src/main.cpp -o exchange`; `cmake -S . -B build`; `cmake --build build`. Functional tests: Not run |
+| Commit reference | Scaffold/docs: `b91f66c`, `7e1e616`; Week 1 Day 1 work is uncommitted on `feature/trading-engine` as of 2026-12-19 (no commit reference) |
+| Independent validator | Member 3 — review not performed; build verification was reported by the builder, not independently validated |
+| Observed output | Direct compile and CMake configure/build reported successful; observed CMake output included `[100%] Built target exchange`. No functional engine output asserted |
+| Evidence link / log | Not saved in the repository; user-reported command/output only |
 
 ## Notes
 
 - Add new rows when tests are implemented; do not overwrite prior run records.
+- Build-verification entries (compile and CMake configure/build) do not count as functional validation of order book behavior.
 - Record actual command, output, commit, and validator for every executed test.
 - Any execution-price, time-in-force, or self-trade policy decision must be documented before related tests are marked passing.
