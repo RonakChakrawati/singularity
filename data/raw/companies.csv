@@ -1,12 +1,12 @@
 Company Name,Industry,Symbol,Series,ISIN Code
 JBM Auto Ltd.,Automobile and Auto Components,JBMA,EQ,INE927D01051
 Gabriel India Ltd.,Automobile and Auto Components,GABRIEL,EQ,INE524A01029
-Force Motors Ltd.,Automobile and Auto Components,FORCEMOT,EQ,INE451A01017
-Ola Electric Mobility Ltd.,Automobile and Auto Components,OLAELEC,EQ,INE0LXG01040
+Eicher Motors Ltd.,Automobile and Auto Components,EICHERMOT,EQ,INE066A01021
+TVS Motor Company Ltd.,Automobile and Auto Components,TVSMOTOR,EQ,INE494B01023
 Finolex Cables Ltd.,Capital Goods,FINCABLES,EQ,INE235A01022
 ABB India Ltd.,Capital Goods,ABB,EQ,INE117A01022
-Premier Energies Ltd.,Capital Goods,PREMIERENE,EQ,INE0BS701011
-Aditya Infotech Ltd.,Capital Goods,CPPLUS,EQ,INE819V01029
+CG Power and Industrial Solutions Ltd.,Capital Goods,CGPOWER,EQ,INE067A01029
+Polycab India Ltd.,Capital Goods,POLYCAB,EQ,INE455K01017
 Siemens Ltd.,Capital Goods,SIEMENS,EQ,INE003A01024
 Elecon Engineering Co. Ltd.,Capital Goods,ELECON,EQ,INE205B01031
 Bharat Dynamics Ltd.,Capital Goods,BDL,EQ,INE171Z01026
@@ -17,11 +17,11 @@ Rail Vikas Nigam Ltd.,Construction,RVNL,EQ,INE415G01027
 J.K. Cement Ltd.,Construction Materials,JKCEMENT,EQ,INE823G01014
 Amber Enterprises India Ltd.,Consumer Durables,AMBER,EQ,INE371P01015
 Asian Paints Ltd.,Consumer Durables,ASIANPAINT,EQ,INE021A01026
-Lenskart Solutions Ltd.,Consumer Services,LENSKART,EQ,INE956O01016
+Trent Ltd.,Consumer Services,TRENT,EQ,INE849A01020
 Indiamart Intermesh Ltd.,Consumer Services,INDIAMART,EQ,INE933S01016
 Dabur India Ltd.,Fast Moving Consumer Goods,DABUR,EQ,INE016A01026
 United Spirits Ltd.,Fast Moving Consumer Goods,UNITDSPR,EQ,INE854D01024
-DOMS Industries Ltd.,Fast Moving Consumer Goods,DOMS,EQ,INE321T01012
+Britannia Industries Ltd.,Fast Moving Consumer Goods,BRITANNIA,EQ,INE216A01030
 Kotak Mahindra Bank Ltd.,Financial Services,KOTAKBANK,EQ,INE237A01036
 HDFC Life Insurance Company Ltd.,Financial Services,HDFCLIFE,EQ,INE795G01014
 UCO Bank,Financial Services,UCOBANK,EQ,INE691A01018
@@ -32,20 +32,20 @@ LIC Housing Finance Ltd.,Financial Services,LICHSGFIN,EQ,INE115A01026
 Housing & Urban Development Corporation Ltd.,Financial Services,HUDCO,EQ,INE031A01017
 Axis Bank Ltd.,Financial Services,AXISBANK,EQ,INE238A01034
 360 ONE WAM Ltd.,Financial Services,360ONE,EQ,INE466L01038
-Sai Life Sciences Ltd.,Healthcare,SAILIFE,EQ,INE570L01029
+Divi's Laboratories Ltd.,Healthcare,DIVISLAB,EQ,INE361B01024
 Krishna Institute of Medical Sciences Ltd.,Healthcare,KIMS,EQ,INE967H01025
 Laurus Labs Ltd.,Healthcare,LAURUSLABS,EQ,INE947Q01028
-Rubicon Research Ltd.,Healthcare,RUBICON,EQ,INE506V01022
+Cipla Ltd.,Healthcare,CIPLA,EQ,INE059A01026
 Infosys Ltd.,Information Technology,INFY,EQ,INE009A01021
 Oracle Financial Services Software Ltd.,Information Technology,OFSS,EQ,INE881D01027
 Affle 3i Ltd.,Information Technology,AFFLE,EQ,INE00WC01027
 Adani Enterprises Ltd.,Metals & Mining,ADANIENT,EQ,INE423A01024
-Vedanta Aluminium Metal Ltd.,Metals & Mining,VAML,EQ,INE1CDF01017
+Hindalco Industries Ltd.,Metals & Mining,HINDALCO,EQ,INE038A01020
 Adani Total Gas Ltd.,Oil Gas & Consumable Fuels,ATGL,EQ,INE399L01023
 Castrol India Ltd.,Oil Gas & Consumable Fuels,CASTROLIND,EQ,INE172A01027
-ACME Solar Holdings Ltd.,Power,ACMESOLAR,EQ,INE622W01025
-Clean Max Enviro Energy Solutions Ltd.,Power,CLEANMAX,EQ,INE647U01026
+Adani Green Energy Ltd.,Power,ADANIGREEN,EQ,INE364U01010
+JSW Energy Ltd.,Power,JSWENERGY,EQ,INE121E01018
 Oberoi Realty Ltd.,Realty,OBEROIRLTY,EQ,INE093I01010
-JSW Infrastructure Ltd.,Services,JSWINFRA,EQ,INE880J01026
+Adani Ports and Special Economic Zone Ltd.,Services,ADANIPORTS,EQ,INE742F01042
 Railtel Corporation Of India Ltd.,Telecommunication,RAILTEL,EQ,INE0DD101019
 Page Industries Ltd.,Textiles,PAGEIND,EQ,INE761H01022

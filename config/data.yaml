@@ -1,0 +1,44 @@
+# Data pipeline configuration (Member 1).
+# Values only. No code, no secrets.
+
+project: Singularity / Genesis 2.0
+
+universe:
+  source_file: data/raw/universe_50.csv
+  original_file: data/raw/nifty500_companies.csv
+  index: NIFTY 500
+  as_of: "2026-12"
+  min_symbols: 50
+  series: EQ
+  one_row_per: stock/day
+
+date_range:
+  start: "2021-12-20"
+  end: "2026-12-18"
+  listing_cutoff: "2021-12-19"   # 5 years before 19 Dec 2026
+  min_gap_rule_days: 7           # flag a gap longer than 7 calendar days
+
+source:
+  primary: yahoo_finance_chart_api
+  endpoint: "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}.NS"
+  symbol_suffix: ".NS"
+  second_source: nseindia_historical
+  request_pause_seconds: 0.3
+  retries: 3
+  user_agent: "Mozilla/5.0"
+  raw_dir: data/raw/yahoo
+
+adjustment:
+  basis: split_adjusted_no_dividend_adjustment
+  split_bonus_rule: "divide prices before the event date by the factor; multiply volume by the factor"
+  actions_file: config/corporate_actions.csv
+
+schema:
+  date_format: "ISO-8601 (YYYY-MM-DD)"
+  columns: [date, ticker, open, high, low, close, volume]
+
+paths:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  prices_file: data/processed/prices.csv
+  reports_dir: data/processed/reports
