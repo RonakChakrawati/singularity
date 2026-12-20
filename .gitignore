@@ -1,5 +1,4 @@
-.REFERENCE.md
-
+REFERENCE.md
 
 # C++ build artifacts
 cpp/build/
@@ -8,3 +7,6 @@ cpp/src/main
 
 # Compiled object files
 *.o
+
+.DS_Store
+settings.json
