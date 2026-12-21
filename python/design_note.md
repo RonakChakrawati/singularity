@@ -21,7 +21,7 @@ Outputs:
 
 ## 3. Universe
 
-We start from the organiser list of 50 companies (`data/raw/nifty500_companies.csv`).
+We start from the organiser NIFTY 500 list (kept locally, not committed).
 We replace 12 companies that fail one of our rules (see `research/sampling_methodology.md`).
 Result: `data/raw/universe_50.csv`, still 50 rows, all NSE 500, all series EQ, all with more than 5 years of daily data.
 
