@@ -31,7 +31,7 @@ Normalise symbol and date. Keep the source identifier. Do not guess missing ISIN
 
 1. **Acquire** (`acquisition/downloader.py`, `source_client.py`):
    - Get daily OHLCV and split events from Yahoo Finance chart API for `{SYMBOL}.NS`.
-   - Save the response unchanged under `data/raw/yahoo/{SYMBOL}.json`.
+   - Save the downloaded daily rows under `data/raw/Historical/{SYMBOL}.csv` locally (not committed).
    - Skip a symbol if the file already exists. Retry a failed call 3 times. Pause 0.3 s between calls.
    - Write one line per attempt to the acquisition log: symbol, file, URL, UTC time, status, error.
 
