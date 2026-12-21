@@ -16,7 +16,7 @@ Status values: `proposed`, `agreed`, `replaced`.
 
 ## Notes on each decision
 
-- **DEC-001.** Full swap table: see `python/data_pipeline/research/sampling_methodology.md`. Original list is kept unchanged at `data/raw/nifty500_companies.csv`.
+- **DEC-001.** Full swap table: see `python/data_pipeline/research/sampling_methodology.md`. Approved final universe is tracked at `data/raw/companies.csv`; raw source lists/downloads remain local and are not committed.
 - **DEC-002.** If the organiser's Git + Data Guide names a different source, DEC-002 is replaced. The parser and Contract 1 stay the same.
 - **DEC-005.** Backups considered: MOTHERSON, BHARATFORG, MARUTI. EICHERMOT was chosen first.
 - **DEC-007.** Dividend adjustment is out of scope for now. Record this limit in the research note. Member 3 must use the same price convention for the market-making session data.
