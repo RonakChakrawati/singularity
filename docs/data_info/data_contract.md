@@ -12,7 +12,7 @@ One row for each stock and trading day.
 | Column | Type | Rule |
 |---|---|---|
 | `date` | date | ISO-8601 text, `YYYY-MM-DD`, India trading date |
-| `ticker` | text | NSE symbol, upper case, as in `data/raw/universe_50.csv` (for example `EICHERMOT`, `360ONE`, `JBM-AUTO`) |
+| `ticker` | text | NSE symbol, upper case, as in `data/raw/companies.csv` (for example `EICHERMOT`, `360ONE`, `JBM-AUTO`) |
 | `open` | number | Positive price in INR |
 | `high` | number | Positive; `high >= open`, `high >= close`, `high >= low` |
 | `low` | number | Positive; `low <= open`, `low <= close`, `low <= high` |
