@@ -67,7 +67,7 @@ Normalise symbol and date. Keep the source identifier. Do not guess missing ISIN
 ## 5. Schema
 
 Canonical price row: `date, ticker, open, high, low, close, volume`.
-Full rule set: `docs/data_contract.md` (Contract 1).
+Full rule set: `docs/data_info/data_contract.md` (Contract 1).
 
 ## 6. Error handling
 
