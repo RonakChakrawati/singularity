@@ -11,7 +11,7 @@ Date: 19 December 2026.
 | Symbol form | NSE symbol + `.NS` (for example `RELIANCE.NS`) |
 | Interval | Daily (`interval=1d`) |
 | Settings | `period1` = 19 Dec 2021, `period2` = 19 Dec 2026, UTC |
-| Raw output | JSON response saved unchanged under `data/raw/yahoo/{SYMBOL}.json` |
+| Raw output | Local CSV under `data/raw/Historical/{SYMBOL}.csv`, rebuilt by the downloader (not committed) |
 | Retrieval date | 19 December 2026 |
 | Pause between calls | 0.3 seconds |
 | Identification | `User-Agent: Mozilla/5.0` header |
