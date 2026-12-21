@@ -40,7 +40,7 @@ The chart response has `timestamp[]` (UTC seconds) and three parallel arrays: `i
 
 ## What we checked on this source (19 December 2026)
 
-- All 50 symbols in `data/raw/universe_50.csv` return data.
+- All 50 symbols in `data/raw/companies.csv` return data.
 - Each symbol has history before 19 December 2021. The oldest go back to 1995.
 - For 19 December 2021 to 19 December 2026, each symbol has about 1,236 daily closes, from 20 December 2021 to 18 December 2026, with a largest gap of 5 days.
 - FORCEMOT failed this check (63-day gap, 6 December 2023 to 7 February 2024). It was replaced by EICHERMOT, which passes (1,236 rows, max gap 5 days, history from 31 December 1995).
