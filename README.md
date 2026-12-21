@@ -27,7 +27,7 @@ A successful historical backtest does not by itself validate the exchange simula
 - **`docs/` — design notes:** component design decisions, including the order book design note.
 - **`README.md`, `PROGRESS.md`, `VALIDATION.md`:** project overview, team progress/checkpoint record, and test/validation evidence.
 
-Current implementation reality follows the official 28-day plan through Day 5 only; separate Day 1–5 records are in [PROGRESS.md](PROGRESS.md) §D. Days 1–4 produced the shared repository, C++/CMake scaffold, order model/design note, core types and compilable `exchange` target. Plan Day 5 added `OrderBook` with integer-price-level maps, `std::deque<Order>` queues, `add_order()`, best-price snapshots, and basic assertion-based smoke tests in `main.cpp`. The Day 5 C++ slice is present in the current `HEAD` commit (`742c5a3` on `feature/trading-engine`), but it has not been independently validated by Member 3. Days 6–28 work (FIFO execution, cancellation by order ID, matching, execution reports, formal unit tests, Python research/backtesting, bot integration, and independent validation) is not implemented/recorded as complete.
+Current implementation reality follows the official 28-day plan through Day 6 only; separate Day 1–6 records are in [PROGRESS.md](PROGRESS.md) §D. Days 1–4 produced the shared repository, C++/CMake scaffold, order model/design note, core types and compilable `exchange` target. Plan Day 5 added `OrderBook` with integer-price-level maps, FIFO insertion using `std::deque<Order>` and `push_back()`, `add_order()`, best-price snapshots, and basic assertion-based smoke tests in `main.cpp`. Plan Day 6 additions in the local working tree are FIFO queue-order inspection via `get_order_ids(Side, int price_ticks)`, cancellation by order ID via `cancel_order(int order_id)` across BUY/SELL sides, empty price-level removal, preservation of FIFO ordering after cancellation, and additional assertion checks in `main.cpp`. The Day 5 C++ slice is committed in `742c5a3` on `feature/trading-engine`; the current `HEAD` (`d10b31c`) is a later documentation and repository-hygiene commit that adds no C++ behavior. The Day 6 changes are uncommitted working-tree changes on top of `d10b31c` (no commit hash or PR yet) and remain independently unvalidated by Member 3; Day 6 is complete only for its local implementation scope. FIFO queue ordering/inspection is implemented; FIFO trade execution/matching is not. Days 7–28 work (hand-worked verification, matching/execution, partial fills, execution reports, formal unit tests, Python research/backtesting, bot integration, and independent validation) is not implemented/recorded as complete.
 
 ## Team Responsibilities
 
@@ -41,10 +41,14 @@ Ownership is fixed by the team plan (validation ring: Member 1 validated by Memb
 
 ## Actual Repository Structure
 
-Tracked in the current `HEAD` commit (`742c5a3` on `feature/trading-engine`):
+Main tracked paths in the current `HEAD` commit (`d10b31c` on `feature/trading-engine`; reference PDFs under `PDFS/` are also tracked and omitted here for brevity):
 
 ```text
 .
+├── .github/
+│   ├── CODEOWNERS                      # component ownership / review routing
+│   ├── copilot-instructions.md
+│   └── pull_request_template.md
 ├── .gitignore
 ├── LICENSE
 ├── PROGRESS.md
@@ -57,8 +61,8 @@ Tracked in the current `HEAD` commit (`742c5a3` on `feature/trading-engine`):
 │   │       ├── types.hpp               # core order types
 │   │       └── order_book.hpp          # OrderBook declaration
 │   ├── src/
-│   │   ├── main.cpp                    # build target + Day 5 smoke tests
-│   │   └── order_book.cpp              # add_order/best-price implementation
+│   │   ├── main.cpp                    # build target + Day 5/Day 6 assertion checks
+│   │   └── order_book.cpp              # add_order/cancel_order/best-price/get_order_ids
 │   └── tests/                          # placeholder (.gitkeep)
 └── docs/
     └── trading_engine/
@@ -66,10 +70,11 @@ Tracked in the current `HEAD` commit (`742c5a3` on `feature/trading-engine`):
 ```
 
 Notes:
-- The current branch is `feature/trading-engine` (`HEAD` `742c5a3`). `python/` is not tracked in this commit; a local untracked `python/` draft may exist in the working tree.
-- Day 4 core types and the initial CMake target came from `7ce2eac` (merged via PR #7 `d072347` on `main`). The Day 5 order-book slice and docs are in `742c5a3` on this branch.
-- This docs-only update also adds `.github/CODEOWNERS` and `.github/pull_request_template.md` in the working tree; they are not committed yet.
-- No formal C++ test framework or `cpp/tests/` implementation is present; the current checks are assertion-based smoke tests in `cpp/src/main.cpp`.
+- The current branch is `feature/trading-engine`; `HEAD` is `d10b31c`. `python/` is not tracked in the current `HEAD` commit; a local untracked `python/` directory is present in the working tree.
+- Day 4 core types and the initial CMake target came from `7ce2eac` (merged via PR #7 `d072347` on `main`). The Day 5 order-book slice and its docs updates are in `742c5a3` on this branch.
+- The working tree contains uncommitted Day 6 C++ changes (`cancel_order()`, `get_order_ids()`, additional `main.cpp` assertion checks) and related doc updates on top of `d10b31c`; there is no Day 6 commit hash or PR yet.
+- The documentation and repository-hygiene update `d10b31c` (current `HEAD`) adds `.github/CODEOWNERS` and `.github/pull_request_template.md`, updates `.gitignore`, and aligns the docs with the Git state. `CODEOWNERS` and the PR template were not present during the original Day 2 work and are now committed.
+- No formal C++ test framework or `cpp/tests/` implementation is present; the current checks are assertion-based checks in `cpp/src/main.cpp` (not a unit-test framework).
 
 ## C++ Build and Smoke-Test Run
 
@@ -83,19 +88,26 @@ cmake --build cpp/build
 ./cpp/build/exchange
 ```
 
-Successful verified output includes:
+Successful recorded output includes (Day 5 committed slice):
 
 ```text
 [100%] Built target exchange
 All Day 5 tests passed!
 ```
 
-The executable runs assertion-based checks for the empty book, buy/sell insertion, and best bid/ask retrieval. These are smoke tests, not a comprehensive unit-test suite. Build output is ignored by Git.
+And for the current user-reported Day 6 local working-tree run (21 Dec 2026 IST), using `cmake --build cpp/build && ./cpp/build/exchange`:
+
+```text
+[100%] Built target exchange
+All Day 5 and Day 6 tests passed!
+```
+
+The executable runs `assert`-based checks for the empty book, buy/sell insertion and best bid/ask retrieval, plus Day 6 cancellation across BUY/SELL sides, nonexistent order IDs, empty sides after cancellation, FIFO queue order via `get_order_ids()`, and FIFO preservation after cancelling a middle order. These are assertion-based checks in `main.cpp`, not a formal unit-test framework or comprehensive suite, and `assert` checks are disabled in Release builds with `NDEBUG`. Build output is ignored by Git.
 
 Troubleshooting:
 - If build files are stale, remove `cpp/build/` and rerun the commands.
 - If CMake or a C++17 compiler is missing, install Xcode Command Line Tools / CMake first.
-- A passing smoke run is not independent validation and does not cover Day 6+ behavior (FIFO, cancellation, matching, rejection).
+- A passing local run is not independent validation and does not cover FIFO trade execution, matching, partial fills, execution reports, lifecycle transitions or rejection.
 
 ## Contribution Workflow
 
@@ -103,14 +115,14 @@ Troubleshooting:
 - Keep commits small and descriptive (for example `feat:`, `fix:`, `docs:`, `test:`, `refactor:`).
 - Open a pull request with a short summary, test/validation notes, and any risks or follow-up items.
 - A PR should be reviewed before merge; Member 2's C++ work is validated independently by Member 3 (validation ring: M1→M2, M2→M3, M3→M1).
-- Use `.github/CODEOWNERS` and `.github/pull_request_template.md` when present; enable `main` branch protection / required review on GitHub (repo setting, not provable from this clone).
+- Use `.github/CODEOWNERS` and `.github/pull_request_template.md` (committed in `d10b31c`); enable `main` branch protection / required review on GitHub (repo setting, not provable from this clone).
 - Do not commit raw/private data, credentials, or generated binaries. Follow the organiser's Git + Data Guide and applicable data-access terms.
 
-## Current Project Status (through Day 5)
+## Current Project Status (through Day 6)
 
-- **Recorded plan days:** Day 1 repository/order-outline foundation (`610cc87`, `7e1e616`), Day 2 C++/CMake scaffold (`b91f66c`), Day 3 design note (partial), Day 4 core types and compilable exchange target (`7ce2eac`, merged via PR #7), and Day 5 resting insertion / best bid-ask snapshot with smoke tests (`742c5a3`).
-- **Completed C++ slice (Day 5 scope only):** `OrderBook`, `add_order()`, `best_bids()`/`best_asks()`, CMake integration, and passing local smoke-test commands documented below. This is not independent validation.
-- **Pending (Day 6+):** FIFO behavior and cancellation by order ID, then matching, execution reports, formal C++ unit tests, independent validation, NSE data pipeline/backtester, market-making bot, simulated traders and Python–C++ integration.
-- **Not reported / not evidenced:** Member 3 implementation progress; formal organiser checkpoint dates; GitHub branch-protection settings (cannot be verified from clone). Member 1 draft pipeline work exists on unmerged `origin/ui` (not merged here).
+- **Recorded plan days:** Day 1 repository/order-outline foundation (`610cc87`, `7e1e616`), Day 2 C++/CMake scaffold (`b91f66c`), Day 3 design note (partial), Day 4 core types and compilable exchange target (`7ce2eac`, merged via PR #7), Day 5 resting insertion including FIFO insertion with `std::deque<Order>` + `push_back()` / best bid-ask snapshot with smoke tests (`742c5a3`), and Day 6 additions in uncommitted local working-tree changes (no commit/PR yet; user-reported local build/run 21 Dec 2026 IST): FIFO queue-order inspection via `get_order_ids()`, cancellation by order ID, empty price-level removal and FIFO preservation after cancellation.
+- **Completed C++ slice (Day 5 committed + Day 6 working tree):** Day 5 `OrderBook`, `add_order()` (FIFO insertion via `push_back()` on `std::deque<Order>`), `best_bids()`/`best_asks()`, CMake integration; Day 6 `get_order_ids()` FIFO queue-order inspection, `cancel_order()` across BUY/SELL sides with empty price-level removal and FIFO preservation after cancellation; assertion-based checks in `main.cpp`, with recorded local passing output for Day 5 and user-reported passing output for Day 6. Day 6 is complete only for its local implementation scope and remains uncommitted and independently unvalidated; these are not independent validation.
+- **Pending (Day 7+):** Day 7 hand-worked verification (including SELL-side FIFO ordering, FIFO preservation after middle SELL-order cancellation, cancellation at one price level not affecting another, and repeated cancellation returning `false`) and independent validation; formal C++ test framework; FIFO trade execution, matching, partial fills, execution reports, lifecycle transitions (including `OrderStatus::CANCELLED` on cancellation), order-ID lookup index; NSE data pipeline/backtester; market-making bot, simulated traders and Python–C++ integration.
+- **Not reported / not evidenced:** Member 3 implementation progress (user-reported scheduling constraint: heavily occupied and may begin contributing after Week 2; responsibilities unchanged); formal organiser checkpoint dates; GitHub branch-protection settings (cannot be verified from clone). Member 1 draft pipeline work exists on unmerged `origin/ui` (not merged here).
 
-See [PROGRESS.md](PROGRESS.md) for the separate Day 1–5 records, full 28-day status table and checkpoint history, and [VALIDATION.md](VALIDATION.md) for the validation plan/evidence record.
+See [PROGRESS.md](PROGRESS.md) for the separate Day 1–6 records, full 28-day status table and checkpoint history, and [VALIDATION.md](VALIDATION.md) for the validation plan/evidence record.
