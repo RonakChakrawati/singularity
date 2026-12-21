@@ -23,7 +23,7 @@ Outputs:
 
 We start from the organiser NIFTY 500 list (kept locally, not committed).
 We replace 12 companies that fail one of our rules (see `research/sampling_methodology.md`).
-Result: `data/raw/universe_50.csv`, still 50 rows, all NSE 500, all series EQ, all with more than 5 years of daily data.
+Result: `data/raw/companies.csv`, still 50 rows, all NSE 500, all series EQ, all with more than 5 years of daily data.
 
 Normalise symbol and date. Keep the source identifier. Do not guess missing ISINs.
 
