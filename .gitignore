@@ -7,6 +7,25 @@ cpp/src/main
 
 # Compiled object files
 *.o
+*.obj
 
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Local data (keep raw/processed datasets out of Git unless explicitly approved)
+/data/
+/python/data/raw/
+/python/data/processed/
+
+# OS / editor
 .DS_Store
+.vscode/settings.json
 settings.json

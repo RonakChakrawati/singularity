@@ -1,12 +1,13 @@
 # Validation
 
-Validation plan and verification record for the Singularity C++ exchange component (Member 2). Dates use IST (UTC+05:30). Basic assertion-based smoke tests passed locally for Week 1 Day 5; no comprehensive unit-test suite or independent teammate validation is claimed.
+Validation plan and verification record for the Singularity C++ exchange component (Member 2). Dates use IST (UTC+05:30). Basic assertion-based smoke tests passed locally for Week 1 Day 5 scope; this is builder-run evidence, not independent teammate validation.
 
 **Last updated:** 2026-12-21 (IST)
 **Component:** C++ order model / limit order book (Member 2)
-**Scope:** Order lifecycle, resting insertion, best bid/ask, FIFO matching, cancellation and rejection behaviour as implemented in current and future C++ code. Out of scope for now: Python data pipeline, backtester, market-making bot, session runner and Python–C++ integration.
-**Current implementation status:** Day 1 order/design outline (`7e1e616`, 17 Dec 2026 IST); Day 2 C++/CMake scaffold (`b91f66c`, 17 Dec 2026 IST; `CMakeLists.txt` was empty at that commit); Day 4 `Side`, `OrderStatus`, `Order` types and buildable `exchange` target (`7ce2eac`, 19 Dec 2026 IST; merged via PR #7 `d072347`); Day 5 uncommitted working tree `OrderBook` (`cpp/include/exchange/order_book.hpp`, `cpp/src/order_book.cpp`), CMake update, smoke tests in `cpp/src/main.cpp` and design-note update. The Day 5 API uses `add_order()`, `best_bids()` and `best_asks()` returning `std::optional<int>`, with integer `price_ticks`. FIFO execution, cancellation, matching, partial fills, execution reports, order-ID lookup and lifecycle transitions are not implemented. The 21 Dec 2026 IST audit update to `docs/trading_engine/order_book_design.md` documents the Day 1/3 design content (including FIFO, order-ID lookup, invariants and rejected alternatives) without implementing it.
-**Build verification:** Day 4 build success was user-reported on 19 Dec 2026 IST. Day 5 build and smoke-test run was user-reported on 21 Dec 2026 IST and re-run during the documentation audit on 21 Dec 2026 IST; the re-run used the working tree, which includes uncommitted Day 5 files, so it does not isolate the Day 4 commit. Details are in **Evidence / Run Record**.
+**Scope (through Day 5):** resting-order insertion and best bid/ask snapshot. Planned later (Day 6+): FIFO same-price execution, cancellation by order ID, matching, partial fills, execution reports, rejection/validation, order-ID lookup, lifecycle transitions. Out of scope now: Python data pipeline, backtester, market-making bot, session runner, Python–C++ integration.
+**Current implementation status:** Day 1 design outline (`7e1e616`); Day 2 scaffold (`b91f66c`); Day 4 core types/buildable target (`7ce2eac`, merged via PR #7 `d072347`); Day 5 `OrderBook` slice (`742c5a3`, `feature/trading-engine`) with `add_order()`, `best_bids()`, `best_asks()` using integer `price_ticks`. No FIFO execution/cancellation/matching/reporting/lookup/lifecycle updates implemented.
+**Evidence quality note (Markdown Guide):** expected results below are pre-defined checks (not copied from program output). Actual results include command/output for the builder-run smoke test; reviewer is not independent; no CI/log artifact committed.
+**Build verification:** Day 4 build was user-reported on 2026-12-19 IST. Day 5 smoke test was re-run during this audit on 2026-12-21 IST on the current working tree (`742c5a3` baseline + this docs-only audit). Details are in **Evidence / Run Record**.
 **Independent validator:** Member 3 — not performed.
 
 ## Day-by-Day Validation Record (Days 1–5)
@@ -21,7 +22,7 @@ Validation plan and verification record for the Singularity C++ exchange compone
 | Observed results | Committed note covered order fields, lifecycle states/transitions, quantity invariant and terminal states. It used the field name `price` and did not include explicit price-time-priority steps, FIFO/order-ID design or rejected alternatives. The 21 Dec 2026 IST working-tree update corrects the field to `price_ticks` and adds those design sections (design only). |
 | Remains untested / gaps | No order-model code existed on Day 1; no executable priority/lifecycle test; no independent review. |
 | Performed by / validation date | Documentation inspection during audit on 21 Dec 2026 IST; source commit dated 17 Dec 2026 IST. Independent validator: not performed. |
-| Task status | Implementation: `Pending` (Day 1 is design-only). Testing: `Not Verified`. Documentation: `Partially Complete` (original committed note partial; audit update uncommitted). |
+| Task status | Implementation: `Pending` (Day 1 is design-only). Testing: `Not Verified`. Documentation: `Partially Complete`. |
 
 ### Day 2 — C++ project setup and initial CMake scaffold
 
@@ -42,10 +43,10 @@ Validation plan and verification record for the Singularity C++ exchange compone
 | Expected to validate | Design note covers ordered price levels, FIFO queues, order-ID lookup, integer ticks/quantities and rejected alternatives, consistent with actual code and handbook; distinguish design from implementation. |
 | Actually checked | Inspected original `7e1e616` design note, working-tree design note, `order_book.hpp/.cpp` and `types.hpp`. Checked each expected design item and compared it with actual implemented behavior. |
 | Commands executed | Documentation/source inspection: `git show origin/main:docs/trading_engine/order_book_design.md`; `git diff -- docs/trading_engine/order_book_design.md`; working-tree file read. No executable test exists for this day. |
-| Observed results | Original note in `7e1e616` covered fields/lifecycle/invariants only. The working-tree audit update (21 Dec 2026 IST, uncommitted) now covers ordered bid/ask price levels, `std::deque` FIFO design, planned `std::unordered_map` order-ID lookup, integer `price_ticks`/quantities, price-time priority, invariants and rejected alternatives, and labels planned behavior as not implemented. Actual code implements only price-level maps, deque append (`push_back`), `add_order()`, `best_bids()`/`best_asks()`; no FIFO removal, ID lookup, cancellation or matching exists. Current `OrderStatus` lacks the handbook's `ACCEPTED`/`REJECTED` states; the note records this gap. |
-| Remains untested / gaps | FIFO execution, order-ID lookup, cancellation and matching have no code or tests; design-note update is uncommitted and not independently reviewed; no architecture/message-contract document exists. |
+| Observed results | Design note covers ordered bid/ask price levels, `std::deque` FIFO design, planned `std::unordered_map` order-ID lookup, integer `price_ticks`/quantities, price-time priority, invariants and rejected alternatives, and labels planned behavior as not implemented. Actual Day 5 code implements only price-level maps, deque append (`push_back`), `add_order()`, `best_bids()`/`best_asks()`; no FIFO removal, ID lookup, cancellation, matching, rejection, or lifecycle transitions. `OrderStatus` lacks `ACCEPTED`/`REJECTED`. |
+| Remains untested / gaps | FIFO execution, order-ID lookup, cancellation and matching have no code or tests (Day 6+); no independent review; no architecture/message-contract document. |
 | Performed by / validation date | Documentation/source inspection during audit on 21 Dec 2026 IST; original note commit dated 17 Dec 2026 IST. Independent validator: not performed. |
-| Task status | Implementation: `Pending` (FIFO/order-ID design not implemented). Testing: `Pending`. Documentation: `Partially Complete` (content updated in working tree; uncommitted/unreviewed). |
+| Task status | Implementation: `Pending` (FIFO/order-ID/cancel/matching are Day 6+). Testing: `Pending`. Documentation: `Partially Complete` (no independent review). |
 
 ### Day 4 — Core types and compilable target
 
@@ -53,7 +54,7 @@ Validation plan and verification record for the Singularity C++ exchange compone
 |---|---|
 | Expected to validate | `Order`, `Side`, `OrderStatus` types exist and the C++ `exchange` target compiles. |
 | Actually checked | Inspected `types.hpp`, `main.cpp`, `CMakeLists.txt` at `7ce2eac` and in the working tree; checked commit/PR dates; user-reported 19 Dec 2026 IST build success; re-ran build/executable on current working tree on 21 Dec 2026 IST. |
-| Commands executed | `git show --stat --oneline 7ce2eac`; `git show origin/main:cpp/include/exchange/types.hpp`; `cmake --build cpp/build`; `./cpp/build/exchange` (working tree includes uncommitted Day 5 code). |
+| Commands executed | `git show --stat --oneline 7ce2eac`; `cmake -S cpp -B cpp/build && cmake --build cpp/build && ./cpp/build/exchange` (audit re-run on 2026-12-21 IST). |
 | Observed results | Confirmed `Side::BUY`, `Side::SELL`; `OrderStatus` has `NEW`, `PARTIALLY_FILLED`, `FILLED`, `CANCELLED` (no `REJECTED`/`ACCEPTED`); `Order` fields use `int` (`order_id`, `price_ticks`, `original_quantity`, `remaining_quantity`, `sequence_number`, `status`). `7ce2eac` created 19 Dec 2026 02:11 IST; PR #7 created 02:15 IST, merged 02:32 IST (merge `d072347`); GitHub API shows 0 reviews on PR #7. Build on working tree 21 Dec 2026 IST succeeded and printed `All Day 5 tests passed!` (this includes Day 5 files, not only Day 4). |
 | Remains untested / gaps | Exact `7ce2eac` commit not rebuilt in isolation during audit; no unit-test framework, no CI, no independent validation; `OrderStatus` lacks `REJECTED` required by the handbook lifecycle; fields use `int` instead of recommended `int64_t`. |
 | Performed by / validation date | Build/run originally user-reported 19 Dec 2026 IST; working-tree build re-run during documentation audit 21 Dec 2026 IST. Independent validator: not performed. |
@@ -64,12 +65,12 @@ Validation plan and verification record for the Singularity C++ exchange compone
 | Field | Record |
 |---|---|
 | Expected to validate | Resting-order insertion, best bid/ask snapshot using integer `price_ticks`; this validates Day 5 scope only, not Day 6 FIFO or cancellation. |
-| Actually checked | Inspected `cpp/include/exchange/order_book.hpp`, `cpp/src/order_book.cpp`, `cpp/src/main.cpp` and `cpp/CMakeLists.txt`; re-ran `cmake --build cpp/build` and `./cpp/build/exchange` on the uncommitted working tree on 21 Dec 2026 IST. |
+| Actually checked | Inspected `cpp/include/exchange/order_book.hpp`, `cpp/src/order_book.cpp`, `cpp/src/main.cpp`, `cpp/CMakeLists.txt`; re-ran `cmake -S cpp -B cpp/build && cmake --build cpp/build && ./cpp/build/exchange` on 2026-12-21 IST (builder-run). |
 | Commands executed | `cmake --build cpp/build` then `./cpp/build/exchange` (from repository root). |
 | Observed results | Build output: `[ 33%] Building CXX object CMakeFiles/exchange.dir/src/main.cpp.o`, `[ 66%] Linking CXX executable exchange`, `[100%] Built target exchange`. Executable output: `All Day 5 tests passed!` Exit code 0. Assertion smoke tests check: empty book (`best_bids()` and `best_asks()` have no value), inserting two BUY orders at 15000/14800 and `best_bids() == 15000`, inserting two SELL orders at 15500/15200 and `best_asks() == 15200`. User reported the same successful commands/output on 21 Dec 2026 IST. |
-| Remains untested / gaps | Tests are basic `assert` assertions: they do not check stored quantities/order presence, FIFO, cancellation, matching, partial fills, execution reports, duplicate/invalid rejection, lifecycle transitions or snapshot depth. `assert` checks are disabled in Release builds with `NDEBUG`. Files are uncommitted; no commit/PR reference; no saved log; no independent validation. FIFO and cancellation are Day 6 and not implemented. |
+| Remains untested / gaps | Tests are basic `assert` assertions: they do not check stored quantities/order presence, FIFO, cancellation, matching, partial fills, execution reports, duplicate/invalid rejection, lifecycle transitions or snapshot depth. `assert` checks are disabled in Release builds with `NDEBUG`. No saved log/CI artifact; no independent validation. FIFO and cancellation are Day 6 and not implemented. |
 | Performed by / validation date | Build and run re-executed during documentation audit on 21 Dec 2026 IST; user-reported local verification also 21 Dec 2026 IST. Independent validator Member 3: not performed. |
-| Task status | Implementation: `Complete` for Day 5 scope only (uncommitted working tree). Testing: `Partially Complete` (smoke assertions pass locally; no comprehensive tests or independent validation). Documentation: `Partially Complete` (audit updates uncommitted). |
+| Task status | Implementation: `Complete` for Day 5 scope only (`742c5a3`; not independently reviewed). Testing: `Partially Complete` (builder-run smoke only). Documentation: `Partially Complete` (this docs alignment is a local working-tree change, not committed/reviewed). |
 
 ## Plan-Day Validation Coverage
 
@@ -79,9 +80,9 @@ Plan-day numbers follow `PDFS/dayByDayTasks.pdf`. This table summarises validati
 |---|---|---|
 | 1 | Design-note inspection only; no executable order-model test. | `Partially Complete` |
 | 2 | C++/CMake scaffold, Git history and PR metadata inspected; initial `CMakeLists.txt` was empty; no build target at that commit. | `Partially Complete` |
-| 3 | Design-note inspection against handbook and actual code; FIFO/order-ID lookup/rejected alternatives documented in uncommitted working tree; no code tests. | `Partially Complete` |
+| 3 | Design-note inspection against handbook and actual code; FIFO/order-ID lookup/rejected alternatives documented as planned (not implemented). | `Partially Complete` |
 | 4 | Core types inspected; user-reported build 19 Dec 2026 IST; working-tree build re-run 21 Dec 2026 IST; no functional engine test. | `Partially Complete` |
-| 5 | Assertion smoke tests for empty book, insertion and best bid/ask passed locally 21 Dec 2026 IST; exact commands/output below; no FIFO/cancellation/matching tests. | `Partially Complete` |
+| 5 | Assertion smoke tests for empty book, insertion and best bid/ask passed locally 2026-12-21 IST; exact commands/output below; no FIFO/cancellation/matching tests. | `Partially Complete` |
 | 6 | FIFO execution and cancellation by order ID not implemented; no tests run. | `Pending` |
 | 7 | Hand-worked insertion/best/FIFO/cancellation tests not completed; only Day 5 smoke checks exist. | `Pending` |
 | 8–28 | No validation evidence recorded in this document. | `Not Verified` |
@@ -127,31 +128,30 @@ These assertions check basic empty-book, insertion, and best-price behaviour onl
 
 ## Evidence / Run Record
 
-### Day 4 Build Record (19 Dec 2026 IST)
+### Day 4 Build Record (2026-12-19 IST, user-reported)
 
 | Field | Value |
 |---|---|
-| Date run | 2026-12-19 (user-reported build verification) |
-| Build environment | macOS (user-reported) |
-| Compiler / toolchain | AppleClang `21.0.0.21000401`, C++17 (user-reported) |
-| Commands reported | Build only: `g++ -std=c++17 -I include src/main.cpp -o exchange`; `cmake -S . -B build`; `cmake --build build` |
-| Commit reference | `7ce2eac` (Day 4 types/build setup on `feature/trading-engine`; merged via PR #7 `d072347` on 19 Dec 2026 IST) |
-| Independent validator | Member 3 — not performed; builder-reported only |
-| Observed output | User reported successful compile/build; observed CMake output included `[100%] Built target exchange`. No functional test output reported for this commit. |
-| Evidence link / log | Not saved in the repository; user-reported command/output only |
-
-### Week 1 Day 5 Run (21 Dec 2026 IST)
-
-| Field | Value |
-|---|---|
-| Date run | 2026-12-21 IST (user-reported; build and executable re-run during documentation audit on 2026-12-21 IST) |
-| Working directory | Repository root |
-| Commands | `cmake --build cpp/build`; `./cpp/build/exchange` |
-| Verified output | `[ 33%] Building CXX object CMakeFiles/exchange.dir/src/main.cpp.o`, `[ 66%] Linking CXX executable exchange`, `[100%] Built target exchange`, `All Day 5 tests passed!` (exit code 0) |
-| Commit reference | Uncommitted working tree on `feature/trading-engine`; branch tip `98d2390` (already merged via PR #7 `d072347`); no commit exists for Day 5 files |
-| Scope | Assertion-based smoke tests in `cpp/src/main.cpp`: empty book, BUY insertion / best bid, SELL insertion / best ask |
+| Date run | 2026-12-19 (IST, user-reported) |
+| Environment | macOS (user-reported), AppleClang 21.0.0, C++17 |
+| Commands reported | `g++ -std=c++17 -I include src/main.cpp -o exchange`; `cmake -S . -B build`; `cmake --build build` |
+| Commit reference | `7ce2eac` (merged via PR #7 `d072347`) |
 | Independent validator | Member 3 — not performed |
-| Result | Build and smoke tests passed locally; not independent validation and not a comprehensive C++ unit-test suite; FIFO, cancellation and matching remain unimplemented and untested |
+| Observed output | User reported successful build; `[100%] Built target exchange` observed. No functional test output. |
+| Evidence / gap | No saved log/CI artifact; builder-reported only. |
+
+### Day 5 Smoke Run (2026-12-21 IST, builder-run, re-executed this audit)
+
+| Field | Value |
+|---|---|
+| Date run | 2026-12-21 IST |
+| Working directory | Repository root (`/Users/ronakchakrawati/Desktop/CODES/PROJECTS /singularity`) |
+| Commands | `cmake -S cpp -B cpp/build && cmake --build cpp/build && ./cpp/build/exchange` |
+| Observed output | `[100%] Built target exchange` / `All Day 5 tests passed!` (exit code 0) |
+| Commit reference | `742c5a3` (`feature/trading-engine`), Day 5 scope |
+| Scope | Assertion smoke tests in `cpp/src/main.cpp`: empty book, BUY insertion/best bid, SELL insertion/best ask |
+| Independent validator | Member 3 — not performed |
+| Evidence / gap | No saved log/CI artifact; smoke-only (no FIFO/cancel/matching/rejection tests). |
 
 ## Notes
 

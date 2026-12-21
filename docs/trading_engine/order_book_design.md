@@ -6,10 +6,10 @@ The order book stores active resting buy and sell limit orders for one financial
 
 It organizes orders by price and arrival time so that a matching engine can execute compatible orders according to price-time priority. This note preserves the agreed exchange architecture and separates:
 
-- **Implemented in the Day 5 working tree:** price-level storage, resting-order insertion and best bid/ask retrieval.
-- **Designed but not implemented:** FIFO execution, order-ID lookup, cancellation, matching, partial fills, execution reports and lifecycle updates. These are future work (Day 6 onward), not current functionality.
+- **Implemented in Day 5 scope (commit `742c5a3`, `feature/trading-engine`):** price-level storage, resting-order insertion, and best bid/ask retrieval.
+- **Designed but not implemented (Day 6+):** FIFO execution, order-ID lookup, cancellation, matching, partial fills, execution reports and lifecycle updates. These are future work, not current functionality.
 
-Day 5 work is uncommitted on `feature/trading-engine`. The design note was updated during the 21 Dec 2026 IST documentation audit in the working tree.
+This audit (2026-12-21 IST) updates documentation for git-state/evidence consistency only; it does not add exchange behavior.
 
 ## 2. Order Data Model
 
