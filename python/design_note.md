@@ -36,7 +36,7 @@ Normalise symbol and date. Keep the source identifier. Do not guess missing ISIN
    - Write one line per attempt to the acquisition log: symbol, file, URL, UTC time, status, error.
 
 2. **Parse** (`preprocessing/parser.py`):
-   - Read the raw JSON. Read the CSV sample `reliance_original.csv` as well (old/new header names).
+   - Read the local raw CSV(s) under `data/raw/Historical/` and the tracked sample/headers where needed.
    - Drop timestamps with no close. Return plain rows with source fields.
 
 3. **Normalise** (`preprocessing/normalizer.py`):
