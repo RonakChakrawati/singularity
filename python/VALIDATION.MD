@@ -1,29 +1,36 @@
-# Data Pipeline Validation Log (Member 1)
+# Data Pipeline Validation Record (Member 1 / Sudarshan-code-lab)
 
-Each row is a check we ran, with the command, result, date and sign-off.
-Later PRs are validated by an independent team member.
+This file records validation evidence for the Python data-pipeline work in PR #8. It follows the Markdown Guide evidence format as closely as possible.
 
-| Date | Check | Command or method | Result | Sign-off |
-|---|---|---|---|---|
-| 2026-12-19 | Universe row count | read `data/raw/universe_50.csv` | Pass: 50 rows, 50 unique symbols, header has 5 columns | Member 1 |
-| 2026-12-19 | Series and index membership | compare symbols with the NSE 500 list (`ind_nifty500list.csv`, Dec 2026) | Pass: all 50 symbols in NSE 500, all Series = EQ | Member 1 |
-| 2026-12-19 | Sector match for each swap | compare `Industry` of old and new row | Pass: all 12 swaps keep the same Industry label | Member 1 |
-| 2026-12-19 | 5-year history, Yahoo Finance chart API (`range=max`) | first history date per symbol | Pass: all 50 start before 19 Dec 2021 | Member 1 |
-| 2026-12-19 | Daily coverage, 19 Dec 2021 to 19 Dec 2026, interval 1d | count rows and gaps per symbol | Pass after swap: all 50 have daily rows from 2021-12-20 to 2026-12-18, max gap 5 days | Member 1 |
-| 2026-12-19 | FORCEMOT gap | same check | Fail: 63-day gap 2023-12-06 to 2024-02-07. Replaced with EICHERMOT | Member 1 |
-| 2026-12-19 | EICHERMOT history | chart API `range=max` and `interval=1d` | Pass: history from 1995-12-31; 1,236 rows from 2021-12-20 to 2026-12-18; max gap 5 days | Member 1 |
+## Scope
+- Universe/config/docs/downloader draft work on branch `ui` (PR #8).
+- Not validated here: backtester, analytics, bot/simulation, C++ exchange.
+
+## Environment (reported by builder, not independently re-run by validator)
+- Date: 2026-12-21 (IST) (record update date)
+- Builder: Sudarshan (Member 1)
+- Validator: Ronak (Member 2) — `Not Verified` (no independent rerun recorded)
+- OS/runtime: not recorded in PR evidence (must be filled when rerun)
+- Input source: Yahoo Finance via `yfinance` (`.NS` tickers), local raw files not committed
+
+## Checks / Evidence
+
+| Date | Check | Command / method | Expected | Actual (reported) | Status | Reviewer | Notes / evidence gap |
+|---|---|---|---|---|---|---|---|
+| 2026-12-19 | Universe row count | Read `data/raw/companies.csv` and count rows/symbols | 50 rows, 50 unique symbols, required columns present | Reported: 50 rows, 50 unique symbols | Not independently verified | Member 1 | No saved command output/log committed |
+| 2026-12-19 | Series/index membership | Compare symbols with `ind_nifty500list.csv` (Dec 2026) used locally | All symbols in NIFTY 500 and Series `EQ` | Reported: pass | Not independently verified | Member 1 | Source list/date provenance should be recorded in PR text |
+| 2026-12-19 | 5-year history window | Inspect downloaded history range per symbol (`yfinance`) | Coverage from 2021-12-20 to 2026-12-18 (or documented gaps) | Reported: pass after swaps; FORCEMOT gap found and replaced by EICHERMOT | Not independently verified | Member 1 | Raw downloads/logs not committed; rerun required |
+| 2026-12-21 | Downloader script portability | Code inspection of `python/data_pipeline/acquisition/downloader.py` | No hard-coded machine-specific paths; repo-relative paths | Uses `Path(__file__).resolve().parents[3]` and repo-relative `data/raw`, `data/processed` | Pass (inspection) | Member 2 (inspection only) | Not executed in this audit |
+| 2026-12-21 | Contract 1 output format in code | Code inspection of downloader output block | ISO `YYYY-MM-DD`, schema `date,ticker,open,high,low,close,volume`, sorted by ticker then date | Code now formats date as ISO and sorts by `ticker,date` with contract column order | Pass (inspection) | Member 2 (inspection only) | Needs actual run evidence |
+| 2026-12-21 | Raw/generated data not committed | `git status` / PR file review | No bulk raw CSVs, no generated `prices.csv`, no `__pycache__` | PR should be updated to remove committed raw/generated/cache files | Pending PR update | Member 2 | Must be confirmed after PR branch is cleaned |
+
+## Not Run / Pending (required before merge/sign-off)
+- Rebuild `prices.csv` locally from clean environment and capture exact command + output.
+- Validate schema/duplicates/OHLC/date gaps on generated `prices.csv` and save report/log evidence.
+- Independent validator rerun (Member 2) with commit SHA, OS, Python version, and observed output.
+- Confirm source terms/rate-limit compliance and document download date/provenance.
+- Add a one-command rebuild instruction in README (and ensure it works from repo root).
 
 ## Notes
-
-- The checks above cover the universe list and the source data on the sample and daily range. They do not cover the pipeline code. The pipeline code comes on Day 4-7.
-- The NSE 500 list is current (December 2026). Past index membership is not checked.
-- A second-source spot check (20 random rows against NSE bhavcopy) is planned for Day 9. It is not done yet.
-
-## Pending for Week 1 (Day 4-7)
-
-| Check | Day |
-|---|---|
-| Downloader skips existing files, retries failures, logs status | Day 4 |
-| Parser handles old and new CSV headers; keeps EQ only | Day 5 |
-| Positive prices, non-negative volume, OHLC relations, unique ticker-date, trading dates and gaps | Day 6 |
-| Sample pipeline run produces coverage and quality reports; raw data rebuild is repeatable | Day 7 |
+- Do not mark checks as `Pass` without observed output/evidence.
+- Raw downloads and generated datasets should remain local unless the team explicitly approves versioning and documents why.
