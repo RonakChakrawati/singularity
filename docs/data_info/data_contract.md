@@ -47,7 +47,7 @@ date,ticker,open,high,low,close,volume
 
 | Item | Location |
 |---|---|
-| Raw files, unchanged | `data/raw/yahoo/{SYMBOL}.json` |
+| Raw files, unchanged | `data/raw/Historical/{SYMBOL}.csv` (local only, rebuilt by downloader) |
 | Download log: symbol, URL, UTC time, status | `data/processed/reports/acquisition_log.csv` |
 | Quality report: failed checks and dropped rows | `data/processed/reports/quality_report.csv` |
 | Coverage report: per symbol first date, last date, rows, gaps | `data/processed/reports/coverage_report.csv` |
