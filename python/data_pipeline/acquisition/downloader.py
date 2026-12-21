@@ -1,18 +1,19 @@
 
 import os
 import time
+from pathlib import Path
 import pandas as pd
 import yfinance as yf
-from datetime import datetime
 
 # ==========================================
 # CONFIGURATION
 # ==========================================
 
-INPUT_FILE = r"C:\Users\Sudarshan\OneDrive\Desktop\genesis_2.0\singularity\data\raw\companies.csv"
+REPO_ROOT = Path(__file__).resolve().parents[3]
 
-RAW_FOLDER = r"C:\Users\Sudarshan\OneDrive\Desktop\genesis_2.0\singularity\data\raw"
-PROCESSED_FOLDER = r"C:\Users\Sudarshan\OneDrive\Desktop\genesis_2.0\singularity\data\processed"
+INPUT_FILE = REPO_ROOT / "data" / "raw" / "companies.csv"
+RAW_FOLDER = REPO_ROOT / "data" / "raw"
+PROCESSED_FOLDER = REPO_ROOT / "data" / "processed"
 
 START_DATE = "2021-12-19"
 END_DATE = None  # Automatically downloads up to the latest available data

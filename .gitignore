@@ -8,3 +8,15 @@ cpp/src/main
 
 # Compiled object files
 *.o
+*.o
+# Raw datasets: keep only the universe lists and one small sample
+# The 50 downloaded stock CSVs stay on your computer only.
+data/raw/*
+!data/raw/companies.csv
+!data/raw/ind_nifty500list.csv
+!data/raw/Historical/
+data/raw/Historical/*
+!data/raw/Historical/360ONE.csv
+
+# Generated output: commit only after the team approves it
+data/processed/prices.csv

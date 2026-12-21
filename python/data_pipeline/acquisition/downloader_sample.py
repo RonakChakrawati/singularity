@@ -3,11 +3,14 @@ import yfinance as yf
 import pandas as pd
 from pathlib import Path
 
+REPO_ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_OUTPUT_DIR = REPO_ROOT / "data" / "raw"
+
 
 def download_stock_data(
     ticker,
     period="5y",
-    output_dir="data/raw"
+    output_dir=None
 ):
 
     ticker = ticker.upper()
@@ -107,7 +110,7 @@ def download_stock_data(
         ]
 
         # Create output directory
-        output_path = Path(output_dir)
+        output_path = Path(output_dir) if output_dir is not None else DEFAULT_OUTPUT_DIR
         output_path.mkdir(parents=True, exist_ok=True)
 
         # Save CSV
@@ -116,7 +119,7 @@ def download_stock_data(
         df.to_csv(
             file_path,
             index=False,
-            encoding="utf-8-sig"
+            encoding="utf-8"
         )
 
         # Verification
