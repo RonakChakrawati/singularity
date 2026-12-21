@@ -176,11 +176,15 @@ if all_data:
 
     combined_df["date"] = pd.to_datetime(
         combined_df["date"]
-    )
+    ).dt.strftime("%Y-%m-%d")
 
     combined_df = combined_df.sort_values(
-        by=["date", "ticker"]
+        by=["ticker", "date"]
     )
+
+    combined_df = combined_df[
+        ["date", "ticker", "open", "high", "low", "close", "volume"]
+    ]
 
     combined_path = os.path.join(
         PROCESSED_FOLDER,
