@@ -71,4 +71,4 @@ date,ticker,open,high,low,close,volume
 
 ## Open item
 
-The organiser's Git + Data Guide is not supplied. If it names other columns or names for Contract 1, update this file first, then the code. Change only one side at a time.
+The organiser's Git + Data Guide is supplied in `PDFS/Singularity_Git_and_Data_Guide.pdf`; the team handbook and day-by-day plan are in `PDFS/`. If those documents conflict with this contract, update the contract first, then the code.
