@@ -24,7 +24,7 @@ One row for each stock and trading day.
 1. **Header row**: exactly `date,ticker,open,high,low,close,volume`.
 2. **One row per stock per day.** No duplicate `(ticker, date)` pair.
 3. **Order**: sorted by `ticker` (A to Z), then by `date` (old to new).
-4. **Universe**: only the 50 symbols in `data/raw/universe_50.csv`. Series EQ only.
+4. **Universe**: only the 50 symbols in `data/raw/companies.csv`. Series EQ only.
 5. **Dates**: from 2021-12-20 to 2026-12-18. Dates are ISO text. No Excel dates.
 6. **Number format**: dot as decimal mark. No currency symbol, no thousands separator. Volume has no decimal part.
 7. **Price basis**: split-adjusted, not dividend-adjusted (`split_adjusted_no_dividend_adjustment`). For unadjusted sources, prices before the event date are divided by the factor and volume is multiplied by the factor.
