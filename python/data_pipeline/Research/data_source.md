@@ -51,7 +51,7 @@ Plan for Day 9: compare 20 random rows against NSE historical data (bhavcopy) fo
 
 ## Terms and limits
 
-- The organiser's Git + Data Guide was not supplied. Check it before the Week 1 gate. If the guide names another source, we change the primary source and keep the same parser and schema.
+- The organiser's Git + Data Guide is supplied in `PDFS/Singularity_Git_and_Data_Guide.pdf`; source choice remains subject to team/organiser confirmation.
 - Yahoo Finance is a free public source. Do not send many requests at the same time. Respect its terms of use.
 - Timestamps are UTC. India trades in IST (UTC+5:30). A UTC date of the daily bar matches the IST trading date for this API; confirm on the first parsed rows.
 - Prices from a free source can have late corrections or missing sessions. Every gap and odd row must appear in the quality report.
