@@ -137,9 +137,11 @@ for index, ticker in enumerate(tickers, start=1):
         # Save individual CSV
         filename = ticker.replace(".NS", "") + ".csv"
 
+        historical_dir = os.path.join(RAW_FOLDER, "Historical")
+        os.makedirs(historical_dir, exist_ok=True)
+
         output_path = os.path.join(
-            RAW_FOLDER,
-            "Historical",
+            historical_dir,
             filename
         )
 
