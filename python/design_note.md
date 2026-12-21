@@ -11,8 +11,8 @@ The data must cover at least 50 NSE stocks, use EQ series only, use ISO dates, a
 ## 2. Inputs and outputs
 
 Inputs:
-- `data/raw/universe_50.csv`: 50 companies.
-- `data/raw/yahoo/{SYMBOL}.json`: raw price files, one per symbol, saved unchanged.
+- `data/raw/companies.csv`: approved 50-company NSE universe (tracked).
+- `data/raw/Historical/{SYMBOL}.csv`: raw/local downloaded price files, one per symbol, rebuilt by the downloader and not committed.
 - `config/data.yaml`: settings.
 
 Outputs:
