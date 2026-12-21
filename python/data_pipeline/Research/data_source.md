@@ -18,11 +18,11 @@ Date: 19 December 2026.
 
 ## Sample file
 
-`data/raw/reliance_original.csv` is the Day 1 sample file. It holds RELIANCE daily rows from the same provider for 20 December 2021 to 18 December 2026 (1,236 rows), saved as CSV with the columns the API returns:
+The sample CSV from the provider uses:
 
-`Date, Open, High, Low, Close, Adj Close, Volume`
+`date, ticker, open, high, low, close, volume`
 
-Inspect it before writing the parser. It shows that the provider gives:
+It shows that the provider gives:
 - Date as `YYYY-MM-DD`.
 - Prices with two decimal places or more.
 - Volume as a whole number.
