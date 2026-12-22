@@ -4,9 +4,15 @@ REFERENCE.md
 cpp/build/
 cpp/exchange
 cpp/src/main
+*.obj
 
-# Compiled object files
-*.o
+# Python
+__pycache__/
+*.py[cod]
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+env/
 
-.DS_Store
-settings.json
+# Jupyter
