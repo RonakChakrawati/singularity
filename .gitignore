@@ -12,6 +12,7 @@ cpp/src/main
 # Python
 __pycache__/
 *.py[cod]
+*.pyc
 .pytest_cache/
 .venv/
 venv/
@@ -20,10 +21,11 @@ env/
 # Jupyter
 .ipynb_checkpoints/
 
-# Local data (keep raw/processed datasets out of Git unless explicitly approved)
-/data/
-/python/data/raw/
-/python/data/processed/
+# Local data (keep raw downloads/processed outputs out of Git; rebuild locally)
+data/raw/*
+!data/raw/companies.csv
+data/processed/*
+!data/processed/.gitkeep
 
 # OS / editor
 .DS_Store
