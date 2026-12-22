@@ -7,10 +7,10 @@ The order book stores active resting buy and sell limit orders for one financial
 It organizes orders by price and arrival time so that a matching engine can execute compatible orders according to price-time priority. This note preserves the agreed exchange architecture and separates:
 
 - **Implemented in Day 5 scope (commit `742c5a3`, `feature/trading-engine`):** price-level storage, resting-order insertion including FIFO insertion via `std::deque<Order>` and `push_back()`, and best bid/ask retrieval.
-- **Implemented in local Day 6 working-tree additions (uncommitted on top of `d10b31c`, no commit hash/PR yet):** FIFO queue-order inspection via `get_order_ids()`, cancellation by order ID across BUY and SELL sides, removal of empty price levels, and preservation of FIFO ordering after cancellation.
+- **Implemented in Day 6 scope (PR #10 `fe64605`, merged from `feature/trading-engine`):** FIFO queue-order inspection via `get_order_ids()`, cancellation by order ID across BUY and SELL sides, removal of empty price levels, and preservation of FIFO ordering after cancellation.
 - **Designed but not implemented (future work):** FIFO trade execution/matching, partial fills, execution reports, full lifecycle transitions (including `OrderStatus::CANCELLED` on cancellation), validation/rejection, and the dedicated order-ID lookup index. Cancellation currently scans the bid and ask maps/queues linearly. These are future work, not current functionality.
 
-The 21 Dec 2026 IST documentation update was committed in `d10b31c`; the later Day 6 working-tree documentation update (same date) records the uncommitted Day 6 C++ changes and does not add exchange behavior.
+Day 7 adds five hand-worked assertion checks in `cpp/src/main.cpp` (SELL-side FIFO, FIFO preservation after middle SELL cancellation, cross-level cancellation isolation, repeated cancellation returning `false`).
 
 ## 2. Order Data Model
 
@@ -88,13 +88,13 @@ The ordered `std::map` gives the best price at `bids.begin()` or `asks.begin()` 
 
 ### FIFO queues per price level
 
-Each price level stores a `std::deque<Order>`. Day 5 implemented FIFO queue insertion: `add_order()` appends with `push_back()`, so orders are stored in arrival order within a price level. Day 6 adds `get_order_ids(Side, int price_ticks)` to inspect the `order_id`s at a level in that FIFO queue order, and adds `cancel_order()`, which erases a matching order from the deque in place and preserves the relative order of the remaining orders (with empty price-level removal). **No FIFO trade execution or matching is implemented:** nothing consumes orders from the front and no fills occur. Day 8+ owns crossing/matching behaviour.
+Each price level stores a `std::deque<Order>`. Day 5 implemented FIFO queue insertion: `add_order()` appends with `push_back()`, so orders are stored in arrival order within a price level. Day 6 (`fe64605`, PR #10) adds `get_order_ids(Side, int price_ticks)` to inspect the `order_id`s at a level in that FIFO queue order, and adds `cancel_order()`, which erases a matching order from the deque in place and preserves the relative order of the remaining orders (with empty price-level removal). **No FIFO trade execution or matching is implemented:** nothing consumes orders from the front and no fills occur. Day 8+ owns crossing/matching behaviour.
 
 ### Order-ID lookup (design, not implemented)
 
 Cancellation and duplicate-ID checks need fast lookup by `order_id`. The planned design is an `std::unordered_map` from `order_id` to the order's book location (side, price level and iterator/position in the deque), so cancellation can remove an active order without scanning every level. The index must stay consistent with the price-level queues. **This dedicated lookup index is not implemented.** Current `cancel_order()` searches the `bids` map and each bid level's deque linearly, then the `asks` map and each ask level's deque linearly, and returns `true` if an order was found and removed or `false` otherwise. Empty price levels are erased after removal.
 
-### Implemented `OrderBook` API (Day 5 committed + Day 6 working tree)
+### Implemented `OrderBook` API (Day 5 PR #9 + Day 6 PR #10)
 
 Declared in `cpp/include/exchange/order_book.hpp`, implemented in `cpp/src/order_book.cpp`:
 
@@ -149,7 +149,7 @@ The following remain unresolved and are not implied by the current implementatio
 - Supported order types beyond resting limit orders.
 - Time-in-force and remainder policy.
 - Self-trade prevention.
-- Order-ID validation, duplicate handling and cancellation semantics (status transition, partial-fill cancellation, and dedicated lookup-index design); linear-scan cancellation with middle-of-deque removal is implemented in local Day 6 working-tree code.
+- Order-ID validation, duplicate handling and cancellation semantics (status transition, partial-fill cancellation, and dedicated lookup-index design); linear-scan cancellation with middle-of-deque removal is implemented in Day 6 (PR #10).
 - `ACCEPTED`/`REJECTED` states and exact status transitions in code.
 - Error/response schema for Python–C++ integration.
 - Formal C++ test framework and comprehensive unit-test coverage.
@@ -165,4 +165,6 @@ The executable `exchange` target in `cpp/src/main.cpp` uses `assert` checks (not
 - Day 6: Cancelling nonexistent order `999` returns `false`; cancelling remaining BUY/SELL orders leaves no best bid/ask (also checking empty price-level cleanup indirectly).
 - Day 6: FIFO queue order for BUY IDs `105,106,107` at `15000` via `get_order_ids()`, and FIFO preservation `{105,107}` after cancelling middle order `106`.
 
-These are assertion-based checks, not a comprehensive unit-test suite. They do not test FIFO trade execution, matching, partial fills, execution reports, quantities, duplicate rejection, invalid inputs, lifecycle status transitions (including `OrderStatus::CANCELLED`), or SELL-side FIFO ordering. Pending Day 7 verification cases in `VALIDATION.md` include SELL-side FIFO ordering, FIFO preservation after middle SELL-order cancellation, cancellation at one price level not affecting another, and repeated cancellation returning `false`. In a Release build with `NDEBUG`, `assert` checks are disabled. User-reported local output on 21 Dec 2026 IST was `[100%] Built target exchange` / `All Day 5 and Day 6 tests passed!`; this is builder-run evidence, not independent validation. Exact commands and observed results are recorded in `VALIDATION.md`.
+Day 7 adds SELL-side FIFO ordering (`201,202,203`), FIFO preservation after middle SELL cancellation (`201,203`), cancellation isolation across price levels (`{205}` at `15700` while best ask remains `15500`), and repeated cancellation returning `false`.
+
+These are assertion-based checks, not a comprehensive unit-test suite. They do not test FIFO trade execution, matching, partial fills, execution reports, quantities, duplicate rejection, invalid inputs, or lifecycle status transitions (including `OrderStatus::CANCELLED`). In a Release build with `NDEBUG`, `assert` checks are disabled. Builder-run output on 22 Dec 2026 IST was `[100%] Built target exchange` / `All Day 5, Day 6 and Day 7 tests passed!`; this is not independent validation. Exact commands and observed results are recorded in `VALIDATION.md`.
