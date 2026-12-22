@@ -5,13 +5,12 @@ This folder holds the NSE daily price pipeline for the Singularity / Genesis 2.0
 ## Purpose
 
 Turn raw daily price files into one clean, checked file: `data/processed/prices.csv`.
-The file follows Contract 1 in `docs/data_contract.md`.
+The file follows Contract 1 in `docs/data_info/data_contract.md`.
 
 ## Inputs
 
-- `data/raw/universe_50.csv`: the 50 NSE 500 companies we use. Columns: Company Name, Industry, Symbol, Series, ISIN Code.
-- `data/raw/nifty500_companies.csv`: the first version of the list, kept for provenance.
-- `data/raw/reliance_original.csv`: one raw daily file (RELIANCE), kept unchanged. This is the Day 1 sample file.
+- `data/raw/companies.csv`: approved 50-company NSE universe (tracked). Columns: Company Name, Industry, Symbol, Series, ISIN Code.
+- Raw downloaded price files stay local in `data/raw/Historical/` and are rebuilt by the downloader; they are not committed.
 - `config/data.yaml`: all settings (universe, dates, source, adjustment, paths).
 
 ## Outputs
@@ -32,10 +31,18 @@ The file follows Contract 1 in `docs/data_contract.md`.
 | `tests/` | pytest tests for the pipeline |
 | `../../tests/` | Project-level tests, fixtures and integration tests |
 
-## How to run (from Day 4 onward)
+## How to run (from repo root)
 
 ```bash
-pip install -r requirements.txt
+pip install pandas yfinance
+python python/data_pipeline/acquisition/downloader.py
+```
+
+This downloads daily OHLCV for the 50 symbols in `data/raw/companies.csv`, writes local files under `data/raw/Historical/`, and builds `data/processed/prices.csv` in Contract 1 format (ISO dates, sorted by ticker then date). Raw downloads and generated outputs stay local and are ignored by Git.
+
+Planned for later days (not implemented yet):
+
+```bash
 python -m python.data_pipeline.run_pipeline        # placeholder; added on Day 4
 pytest python/data_pipeline/tests -q
 ```
@@ -47,10 +54,10 @@ pytest python/data_pipeline/tests -q
 | Day 1 | Universe selected, sample file saved, source noted |
 | Day 2 | Design note, sampling note, data source note written |
 | Day 3 | Schema and Contract 1 written; `validation/schema_checks.py` is a stub |
-| Day 4+ | Downloader, parser, checks and reports |
+| Day 4+ | Downloader for Contract 1 `prices.csv`; parser, checks and reports pending |
 
 ## Limits
 
-- The organiser's Git + Data Guide was not supplied. Source choice may change if the guide sets other rules.
+- The organiser's Git + Data Guide is supplied in `PDFS/Singularity_Git_and_Data_Guide.pdf`; source choice remains subject to team/organiser confirmation.
 - The universe uses today's NSE 500 list. This has survivorship bias: failed or delisted stocks are not in it.
 - Yahoo Finance price history is a public free source. Check its terms before heavy use.

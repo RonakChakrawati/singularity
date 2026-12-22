@@ -66,7 +66,6 @@ date,ticker,open,high,low,close,volume
 ## Raw file formats (input, not a team contract)
 
 - Raw JSON: Yahoo Finance chart API response. Fields: `timestamp[]`, `indicators.quote[0].{open,high,low,close,volume}`, optional `indicators.adjclose[0].adjclose`.
-- Sample CSV `data/raw/reliance_original.csv`: `Date,Open,High,Low,Close,Adj Close,Volume`.
 - Organiser list CSV: `Company Name,Industry,Symbol,Series,ISIN Code`.
 
 ## Open item

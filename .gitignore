@@ -4,6 +4,9 @@ REFERENCE.md
 cpp/build/
 cpp/exchange
 cpp/src/main
+
+# Compiled object files
+*.o
 *.obj
 
 # Python
@@ -16,3 +19,15 @@ venv/
 env/
 
 # Jupyter
+.ipynb_checkpoints/
+
+# Local data (keep raw downloads/processed outputs out of Git; rebuild locally)
+data/raw/*
+!data/raw/companies.csv
+data/processed/*
+!data/processed/.gitkeep
+
+# OS / editor
+.DS_Store
+.vscode/settings.json
+settings.json

@@ -84,6 +84,5 @@ Full rule set: `docs/data_info/data_contract.md` (Contract 1).
 
 ## 8. Open questions for the team
 
-- Does the organiser's Git + Data Guide allow Yahoo Finance, or does it name another source? Not answered yet.
 - Do we also adjust for dividends? Current choice: no. We record the price as split-adjusted and keep dividends out. Member 3 must use the same rule for the market-making price levels.
 - Where do reports live: `data/processed/reports/` (current plan) or `reports/`? Decide on Day 2 with the team.
