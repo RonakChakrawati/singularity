@@ -1,16 +1,26 @@
 # Component ownership / validation routing (Genesis 2.0 Singularity)
 # Validation ring: Member 2 validates Member 1; Member 3 validates Member 2; Member 1 validates Member 3.
-# Member 1: @Sudarshan-code-lab (Python/research). Member 2: @RonakChakrawati (C++). Member 3: @gangesh3 (Python/integration).
+# Member 1: @Sudarshan-code-lab (Python/research/data). Member 2: @RonakChakrawati (C++). Member 3: @gangesh3 (Python/integration).
+# Each line lists the builder and the assigned independent validator: CODEOWNERS auto-requests
+# review from both, while the validation ring defines whose approval counts as independent sign-off.
 
 # C++ exchange engine (Member 2 owner; Member 3 validator)
-/cpp/ @RonakChakrawati @gangesh3
-/docs/trading_engine/ @RonakChakrawati @gangesh3
+/cpp/                  @RonakChakrawati @gangesh3
+/docs/trading_engine/  @RonakChakrawati @gangesh3
 
-# Python research/backtesting (Member 1 owner; Member 2 validator)
-/python/ @Sudarshan-code-lab @RonakChakrawati
+# Python research/backtesting and data pipeline (Member 1 owner; Member 2 validator)
+/python/               @Sudarshan-code-lab @RonakChakrawati
+/data/                 @Sudarshan-code-lab @RonakChakrawati
+/config/               @Sudarshan-code-lab @RonakChakrawati
+/docs/data_info/       @Sudarshan-code-lab @RonakChakrawati
+
+# Bot, simulation and Python–C++ integration (Member 3 owner; Member 1 validator)
+/bots/                 @gangesh3 @Sudarshan-code-lab
+/integration/          @gangesh3 @Sudarshan-code-lab
+/docs/integration/     @gangesh3 @Sudarshan-code-lab
 
 # Project docs / repo controls (team)
-/README.md @RonakChakrawati @Sudarshan-code-lab @gangesh3
-/PROGRESS.md @RonakChakrawati @Sudarshan-code-lab @gangesh3
-/VALIDATION.md @RonakChakrawati @Sudarshan-code-lab @gangesh3
-/.github/ @RonakChakrawati @Sudarshan-code-lab @gangesh3
+/README.md             @RonakChakrawati @Sudarshan-code-lab @gangesh3
+/PROGRESS.md           @RonakChakrawati @Sudarshan-code-lab @gangesh3
+/VALIDATION.md         @RonakChakrawati @Sudarshan-code-lab @gangesh3
+/.github/              @RonakChakrawati @Sudarshan-code-lab @gangesh3
