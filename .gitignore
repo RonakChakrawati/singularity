@@ -31,3 +31,4 @@ data/processed/*
 .DS_Store
 .vscode/settings.json
 settings.json
+c_cpp_properties.json
