@@ -144,7 +144,69 @@ int main(){
     assert(book.cancel_order(205) == false);
     assert(!book.get_order_ids(exchange::Side::SELL, 15700).size());
 
+    // Test 15: BUY incoming -> lowest ASK returned
+    exchange::Order sell8{
+        301, exchange::Side::SELL, 16000,
+        10, 10, 13, exchange::OrderStatus::NEW
+    };
+    exchange::Order sell9{
+        302, exchange::Side::SELL, 15800,
+        10, 10, 14, exchange::OrderStatus::NEW
+    };
 
-    std::cout << "All Day 5, Day 6 and Day 7 tests passed!" << std::endl;
+    book.add_order(sell8);
+    book.add_order(sell9);
+
+    auto best_ask_order = book.get_best_opposing_order(exchange::Side::BUY);
+
+    assert(best_ask_order.has_value());
+    assert(best_ask_order->order_id == 302);
+    assert(best_ask_order->price_ticks == 15800);
+
+
+    // Test 16: SELL incoming -> highest BID returned
+    exchange::Order buy6{
+        401, exchange::Side::BUY, 14500,
+        10, 10, 15, exchange::OrderStatus::NEW
+    };
+    exchange::Order buy7{
+        402, exchange::Side::BUY, 14900,
+        10, 10, 16, exchange::OrderStatus::NEW
+    };
+
+    book.add_order(buy6);
+    book.add_order(buy7);
+
+    auto best_bid_order = book.get_best_opposing_order(exchange::Side::SELL);
+
+    assert(best_bid_order.has_value());
+    assert(best_bid_order->order_id == 402);
+    assert(best_bid_order->price_ticks == 14900);
+
+
+    // Test 17: FIFO selection at the best opposing price
+    exchange::Order sell10{
+        303, exchange::Side::SELL, 15800,
+        5, 5, 17, exchange::OrderStatus::NEW
+    };
+
+    book.add_order(sell10);
+
+    auto fifo_order = book.get_best_opposing_order(exchange::Side::BUY);
+
+    assert(fifo_order.has_value());
+    assert(fifo_order->order_id == 302);
+
+
+    // Test 18: Empty opposing book
+    exchange::OrderBook empty_book;
+
+    auto no_opposing_order =
+        empty_book.get_best_opposing_order(exchange::Side::BUY);
+
+    assert(!no_opposing_order.has_value());
+
+
+    std::cout << "All Day 5, Day 6, Day 7 and Day 8 OrderBook tests passed!" << std::endl;
     return 0;
 }

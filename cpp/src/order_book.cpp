@@ -101,4 +101,47 @@ namespace exchange
         return ids;
     }
 
+    std::optional<Order> OrderBook::get_order(int order_id) const
+    {
+
+        for (auto price_level = bids.begin(); price_level != bids.end(); ++price_level)
+        {
+            const auto &order_at_price = price_level->second;
+            for (auto order_it = order_at_price.begin(); order_it != order_at_price.end(); ++order_it)
+            {
+                if (order_it->order_id == order_id)
+                    return *order_it;
+            }
+        }
+
+        for (auto price_level = asks.begin(); price_level != asks.end(); ++price_level)
+        {
+            const auto &order_at_price = price_level->second;
+            for (auto order_it = order_at_price.begin(); order_it != order_at_price.end(); ++order_it)
+            {
+                if (order_it->order_id == order_id)
+                    return *order_it;
+            }
+        }
+        return std::nullopt;
+    }
+
+    std::optional<Order> OrderBook::get_best_opposing_order(Side incoming_side) const
+    {
+        if (incoming_side == Side::BUY)
+        {
+            if (asks.empty())
+                return std::nullopt;
+
+            return asks.begin()->second.front();
+        }
+        else
+        {
+            if (bids.empty())
+                return std::nullopt;
+
+            return bids.begin()->second.front();
+        }
+    }
+
 }
