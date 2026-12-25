@@ -23,9 +23,7 @@ jobs:
     name: C++ build and assert self-checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - uses: actions/checkout@v6
       - name: Configure
         run: cmake -S cpp -B cpp/build
       - name: Build
@@ -37,9 +35,7 @@ jobs:
     name: Python compile (pytest when tests exist)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+      - uses: actions/checkout@v6
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
