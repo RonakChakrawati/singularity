@@ -75,3 +75,9 @@ python sampling.py
 ```
 
 The script prints the full comparison table (`Universe_Count`, `Exact_Alloc`, `Sample_Alloc`) to the console and saves the final sample to `data/nifty50_sample.csv`.
+---
+
+## Addendum (25 December 2026, documentation audit)
+
+- The tracked rebuild input is `data/raw/companies.csv` (50 symbols, all `EQ`, verified 25 Dec 2026). This methodology describes how an earlier sample was drawn; `sampling.py` is not part of the current one-command rebuild.
+- Path mismatches in the original note/script: the script reads a hard-coded local Windows path (`C:\Users\Sudarshan\Downloads\ind_nifty500list.csv`, not tracked) and writes `python/data_pipeline/data/nifty50_sample.csv`, while §1 above says `data/nifty50_sample.csv`. Neither output path is the tracked universe file. Treat the run instructions in §4 as historical (same machine only).

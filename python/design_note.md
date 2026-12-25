@@ -86,3 +86,13 @@ Full rule set: `docs/data_info/data_contract.md` (Contract 1).
 
 - Do we also adjust for dividends? Current choice: no. We record the price as split-adjusted and keep dividends out. Member 3 must use the same rule for the market-making price levels.
 - Where do reports live: `data/processed/reports/` (current plan) or `reports/`? Decide on Day 2 with the team.
+
+## 9. Status addendum (25 December 2026)
+
+This note was written before the code (19 December 2026) and is preserved as the design record. Implementation diverged from it in the following recorded ways; see [README.md](README.md) and [VALIDATION.MD](VALIDATION.MD) for the current state:
+
+- §4.1 Acquire: `acquisition/downloader.py` exists and downloads via `yfinance` with a 1.0 s pause. There is no `source_client.py`, no skip-existing behaviour, no retries, and no acquisition log. Settings are hard-coded in the script (`START_DATE="2021-12-19"`, `END_DATE=None`), not loaded from `config/data.yaml`.
+- §4.2–4.5 Parse/Normalise/Corporate actions/Clean: no `preprocessing/` package exists. Parsing, renaming, ISO formatting and sorting happen inline in `downloader.py` (plus equivalent logic in `downloader_sample.py`). Corporate-action handling remains "source already split-adjusted; do not double-apply", with no actions file or event log.
+- §4.6 Validate: only the `schema_checks.py` stub exists and raises `NotImplementedError`. `price_checks.py`, `duplicate_checks.py`, `date_checks.py` and `quality_report.py` do not exist; no quality/coverage reports are generated.
+- §4.7 Export: implemented — combined file sorted by ticker then date in Contract 1 columns, observed 25 Dec 2026 (61,997 rows).
+- §8 open questions: dividend basis recorded as no dividend adjustment (DEC-007, still `proposed`); report location (`data/processed/reports/`) recorded in the data contract but not implemented.
