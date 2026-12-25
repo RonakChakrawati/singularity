@@ -8,9 +8,10 @@ It organizes orders by price and arrival time so that a matching engine can exec
 
 - **Implemented in Day 5 scope (commit `742c5a3`, `feature/trading-engine`):** price-level storage, resting-order insertion including FIFO insertion via `std::deque<Order>` and `push_back()`, and best bid/ask retrieval.
 - **Implemented in Day 6 scope (PR #10 `fe64605`, merged from `feature/trading-engine`):** FIFO queue-order inspection via `get_order_ids()`, cancellation by order ID across BUY and SELL sides, removal of empty price levels, and preservation of FIFO ordering after cancellation.
-- **Designed but not implemented (future work):** FIFO trade execution/matching, partial fills, execution reports, full lifecycle transitions (including `OrderStatus::CANCELLED` on cancellation), validation/rejection, and the dedicated order-ID lookup index. Cancellation currently scans the bid and ask maps/queues linearly. These are future work, not current functionality.
+- **Implemented in Day 8 scope (PR #12 `5009539`/`b5ceb39`/`c6481e4`; PR #13 `447e5ce`):** `OrderBook::get_order()` (lookup by ID, returns a copy), `OrderBook::update_order()` (remaining-quantity updates with rejection of negative/unchanged/increased values; zero removes the order and any empty level), `OrderBook::get_best_opposing_order()` (front order of the best opposite level), `Trade` struct, and `MatchingEngine::match_order()` — an initial single-trade matcher (best opposing order, crossing check, executable quantity, trade at the resting price).
+- **Not implemented (future work):** updating resting/incoming quantities after a match (the matcher never calls `update_order`), removing fully consumed resting orders during matching, matching against multiple orders/levels, inserting remainders, market orders, execution reports beyond the returned `Trade`, full lifecycle transitions (`cancel_order` erases without setting `CANCELLED`; `FILLED` is never assigned), input validation/rejection, duplicate-ID prevention, and the dedicated order-ID lookup index. All book lookups currently scan levels/queues linearly.
 
-Day 7 adds five hand-worked assertion checks in `cpp/src/main.cpp` (SELL-side FIFO, FIFO preservation after middle SELL cancellation, cross-level cancellation isolation, repeated cancellation returning `false`).
+Day 7 adds five hand-worked assertion checks in `cpp/src/main.cpp` (SELL-side FIFO, FIFO preservation after middle SELL cancellation, cross-level cancellation isolation, repeated cancellation returning `false`). Day 8 adds Tests 15–29 for best-opposing retrieval and `update_order`. `MatchingEngine` has no cases in `main.cpp` yet (see §9).
 
 ## 2. Order Data Model
 
@@ -51,7 +52,7 @@ The handbook and team reference describe the full lifecycle as:
 - `PARTIALLY_FILLED -> CANCELLED`
 - `NEW -> REJECTED` (invalid side, price, quantity or duplicate active ID)
 
-**Implementation gap:** the current enum has no `ACCEPTED` or `REJECTED` state, and Day 5/Day 6 code does not transition statuses. `cancel_order()` removes a resting order from the book (and removes an empty price level) but does not mutate a stored `OrderStatus` to `CANCELLED` or return the cancelled order. A terminal order (`FILLED` or `CANCELLED`) must not become active again.
+**Implementation gap:** the current enum has no `ACCEPTED` or `REJECTED` state. The only status transition in code is `update_order()` setting `PARTIALLY_FILLED` on a partial quantity update (Day 8). `cancel_order()` removes a resting order from the book (and removes an empty price level) but does not mutate a stored `OrderStatus` to `CANCELLED` or return the cancelled order, and `FILLED` is never assigned anywhere. A terminal order (`FILLED` or `CANCELLED`) must not become active again.
 
 ### Lifecycle invariant
 
@@ -59,21 +60,20 @@ The handbook and team reference describe the full lifecycle as:
 
 An order becomes `FILLED` when `remaining_quantity` reaches zero. A cancellation removes only the unexecuted quantity.
 
-## 4. Price-Time Priority and Matching Rules (Design Only)
+## 4. Price-Time Priority and Matching
 
-These rules are planned for the matching engine and are **not implemented** in Day 5 or Day 6 code:
+### Implemented (`MatchingEngine::match_order`, PR #13)
 
-1. Validate incoming order fields and reject invalid side, price, quantity or duplicate active order ID.
-2. For a buy order, compare its limit price with the best ask; for a sell order, compare with the best bid.
-3. While the incoming order is marketable and quantity remains, match the best opposing price level first.
-4. At equal price, match the oldest resting order first (FIFO).
-5. Trade quantity is `min(incoming_remaining, resting_remaining)`.
-6. Emit a fill event and update both remaining quantities.
-7. Remove fully filled resting orders and empty price levels.
-8. If incoming quantity remains, rest it if the order type permits; otherwise cancel or reject the remainder according to the agreed policy.
-9. Emit the final order state.
+`match_order(Order incoming, OrderBook& book)` returns `std::vector<Trade>` with **zero or one** element:
 
-Execution price, order types, time-in-force/remainder and self-trade policies are not settled yet (section 8). Do not treat any of these matching behaviours as implemented until code and tests exist.
+1. `book.get_best_opposing_order(incoming.side)` — lowest ask (front/FIFO-first at that price) for a BUY, highest bid for a SELL; empty opposing side returns no trade.
+2. Crossing check: BUY trades only if `incoming.price_ticks >= resting.price_ticks`; SELL only if `incoming.price_ticks <= resting.price_ticks`.
+3. Executable quantity `trade_quantity = min(incoming.remaining_quantity, resting.remaining_quantity)` (implemented with `std::fmin` on the integer fields).
+4. One `Trade{buy_order_id, sell_order_id, price_ticks, quantity}` at the **resting** order's price, with buy/sell IDs assigned correctly for both orientations.
+
+### Not yet implemented (planned rules)
+
+Steps 1 (validation/rejection), 3's loop ("while marketable and quantity remains"), 6 (update both remaining quantities), 7 (remove fully filled resting orders), 8 (rest/cancel remainder) and 9 (final order-state event) from the original design list are **not** implemented: the resting order is left unchanged in the book, the incoming order is passed by value so the caller learns only the traded quantity from the `Trade`, and no second resting order is considered. There are no market orders (no `OrderType`), no self-trade policy, and no time-in-force rule in code; tick-size conversion is also unsettled (section 8). Do not describe `match_order` as a complete matching loop until quantity updates, consumed-order removal and multi-order matching exist with tests.
 
 ## 5. Data Structures: Design and Implementation
 
@@ -88,13 +88,13 @@ The ordered `std::map` gives the best price at `bids.begin()` or `asks.begin()` 
 
 ### FIFO queues per price level
 
-Each price level stores a `std::deque<Order>`. Day 5 implemented FIFO queue insertion: `add_order()` appends with `push_back()`, so orders are stored in arrival order within a price level. Day 6 (`fe64605`, PR #10) adds `get_order_ids(Side, int price_ticks)` to inspect the `order_id`s at a level in that FIFO queue order, and adds `cancel_order()`, which erases a matching order from the deque in place and preserves the relative order of the remaining orders (with empty price-level removal). **No FIFO trade execution or matching is implemented:** nothing consumes orders from the front and no fills occur. Day 8+ owns crossing/matching behaviour.
+Each price level stores a `std::deque<Order>`. Day 5 implemented FIFO queue insertion: `add_order()` appends with `push_back()`, so orders are stored in arrival order within a price level. Day 6 (`fe64605`, PR #10) adds `get_order_ids(Side, int price_ticks)` to inspect the `order_id`s at a level in that FIFO queue order, and adds `cancel_order()`, which erases a matching order from the deque in place and preserves the relative order of the remaining orders (with empty price-level removal). Day 8 (PR #12) adds `get_best_opposing_order()`, which reads (but does not consume) the front order of the best opposing level, and `update_order()` for quantity changes. **Matching does not yet consume orders:** `MatchingEngine::match_order` computes one trade and leaves book quantities unchanged (see §4).
 
 ### Order-ID lookup (design, not implemented)
 
 Cancellation and duplicate-ID checks need fast lookup by `order_id`. The planned design is an `std::unordered_map` from `order_id` to the order's book location (side, price level and iterator/position in the deque), so cancellation can remove an active order without scanning every level. The index must stay consistent with the price-level queues. **This dedicated lookup index is not implemented.** Current `cancel_order()` searches the `bids` map and each bid level's deque linearly, then the `asks` map and each ask level's deque linearly, and returns `true` if an order was found and removed or `false` otherwise. Empty price levels are erased after removal.
 
-### Implemented `OrderBook` API (Day 5 PR #9 + Day 6 PR #10)
+### Implemented `OrderBook` API (Day 5 PR #9 + Day 6 PR #10 + Day 8 PR #12)
 
 Declared in `cpp/include/exchange/order_book.hpp`, implemented in `cpp/src/order_book.cpp`:
 
@@ -103,12 +103,15 @@ Declared in `cpp/include/exchange/order_book.hpp`, implemented in `cpp/src/order
 - `std::optional<int> best_bids() const`: returns `bids.begin()->first` or `std::nullopt` when bids are empty.
 - `std::optional<int> best_asks() const`: returns `asks.begin()->first` or `std::nullopt` when asks are empty.
 - `std::vector<int> get_order_ids(Side side, int price_ticks) const`: Day 6 method; returns the `order_id`s at the requested side/price level in `std::deque` FIFO order, or an empty vector if the level does not exist.
+- `std::optional<Order> get_order(int order_id) const`: Day 8 (PR #12) method; linear scan of bids then asks returning a **copy** of the first matching order, or `std::nullopt`. Mutating the copy does not affect the book.
+- `bool update_order(int order_id, int remaining_quantity)`: Day 8 (PR #12) method; linear scan. Returns `false` when the order is absent or `remaining_quantity` is negative or greater than or equal to the current `remaining_quantity` (unchanged/increased quantities are rejected). On `0` it erases the order and any empty price level; otherwise it sets `remaining_quantity` and `status` (`PARTIALLY_FILLED` in all reachable cases, since the new value is strictly smaller) while preserving FIFO position. Note the `remaining == original ? NEW : PARTIALLY_FILLED` ternary in code: the `NEW` branch is unreachable under the strict-decrease guard.
+- `std::optional<Order> get_best_opposing_order(Side incoming_side) const`: Day 8 (PR #12) method; for `BUY` returns a copy of `asks.begin()`'s front order (lowest ask, FIFO-first), for any other side a copy of `bids.begin()`'s front order (highest bid); `std::nullopt` when that side is empty. This is the retrieval primitive used by `MatchingEngine`.
 
-Method names are plural (`best_bids()`, `best_asks()`) as defined in the actual header and source. Each level stores a `std::deque<Order>`; cancellation is implemented by linear scan, while matching, FIFO trade execution, removal of filled orders, order-ID lookup index, partial fills, execution reports and full lifecycle transitions are not implemented.
+Method names are plural (`best_bids()`, `best_asks()`) as defined in the actual header and source. Each level stores a `std::deque<Order>`; cancellation, lookup and updates are implemented by linear scan, while trade-driven quantity updates inside matching, removal of filled orders **by the matcher**, order-ID lookup index, market orders, execution reports and full lifecycle transitions are not implemented.
 
 ## 6. Required Invariants (Design Targets)
 
-These conditions must hold after every valid operation once the related functionality exists. Day 5/Day 6 code does not yet enforce or test all of them because validation, matching and lifecycle handling are not implemented; cancellation removes resting orders and empty price levels but does not update statuses:
+These conditions must hold after every valid operation once the related functionality exists. Current code enforces only some of them (FIFO order, empty-level removal, best-price correctness, strictly-decreasing quantities via `update_order`); validation and full lifecycle handling are not implemented, and matching does not yet maintain the fill-related invariants:
 
 - Active orders have positive `remaining_quantity`.
 - Active order IDs are unique.
@@ -145,14 +148,14 @@ These conditions must hold after every valid operation once the related function
 The following remain unresolved and are not implied by the current implementation:
 
 - Tick-size conversion and displayed price/quantity units.
-- Execution-price policy for matching.
-- Supported order types beyond resting limit orders.
-- Time-in-force and remainder policy.
-- Self-trade prevention.
-- Order-ID validation, duplicate handling and cancellation semantics (status transition, partial-fill cancellation, and dedicated lookup-index design); linear-scan cancellation with middle-of-deque removal is implemented in Day 6 (PR #10).
-- `ACCEPTED`/`REJECTED` states and exact status transitions in code.
-- Error/response schema for Python–C++ integration.
-- Formal C++ test framework and comprehensive unit-test coverage.
+- Supported order types beyond resting limit orders (market orders need an `OrderType` and expiry rule).
+- Time-in-force and remainder policy (what happens to an unmatched incoming remainder).
+- Self-trade prevention policy.
+- Order-ID validation, duplicate handling and cancellation semantics (status transition to `CANCELLED`, partial-fill cancellation, dedicated lookup-index design); linear-scan cancellation with middle-of-deque removal is implemented in Day 6 (PR #10), quantity updates in Day 8 (PR #12).
+- `ACCEPTED`/`REJECTED` states and full status-transition rules in code (`FILLED`/`CANCELLED` exist in the enum but are never assigned by current code).
+- Error/response schema for Python–C++ integration (Contract 2 freeze with Member 3).
+- Formal C++ test framework and dedicated `MatchingEngine` tests (current checks are `assert` in `main.cpp` and never call the matcher).
+- Execution-price policy is **settled in code** for the single-trade case (resting price, §4); it still needs a recorded team decision before multi-level matching is built on it.
 
 ## 9. Verification Scope
 
@@ -167,4 +170,6 @@ The executable `exchange` target in `cpp/src/main.cpp` uses `assert` checks (not
 
 Day 7 adds SELL-side FIFO ordering (`201,202,203`), FIFO preservation after middle SELL cancellation (`201,203`), cancellation isolation across price levels (`{205}` at `15700` while best ask remains `15500`), and repeated cancellation returning `false`.
 
-These are assertion-based checks, not a comprehensive unit-test suite. They do not test FIFO trade execution, matching, partial fills, execution reports, quantities, duplicate rejection, invalid inputs, or lifecycle status transitions (including `OrderStatus::CANCELLED`). In a Release build with `NDEBUG`, `assert` checks are disabled. Builder-run output on 22 Dec 2026 IST was `[100%] Built target exchange` / `All Day 5, Day 6 and Day 7 tests passed!`; this is not independent validation. Exact commands and observed results are recorded in `VALIDATION.md`.
+Day 8 (PR #12) adds Tests 15–18 for `get_best_opposing_order` (lowest ask for BUY, highest bid for SELL, FIFO-first at the best price, empty side) and Tests 19–29 for `update_order`/`get_order` (partial BUY/SELL updates with `PARTIALLY_FILLED`, rejection of unchanged/increased/negative/nonexistent updates, removal at zero, FIFO preservation, empty-level removal).
+
+These are assertion-based checks, not a comprehensive unit-test suite. **They do not call `MatchingEngine::match_order` at all:** crossing behaviour, trade fields, and post-trade book state have no repository tests (an uncommitted audit probe on 25 Dec 2026 observed correct trade fields with book quantities unchanged; see `VALIDATION.md` M1–M6). They also do not test duplicate rejection, invalid inputs, or lifecycle status transitions (including `OrderStatus::CANCELLED`). In a Release build with `NDEBUG`, `assert` checks are disabled. Builder/audit output on 25 Dec 2026 IST was `All Day 5, Day 6, Day 7 and Day 8 OrderBook tests passed!` (exit 0, clean build); this is builder self-testing, not independent validation. Exact commands and observed results are recorded in `VALIDATION.md`.

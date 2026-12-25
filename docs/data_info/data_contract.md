@@ -71,3 +71,7 @@ date,ticker,open,high,low,close,volume
 ## Open item
 
 The organiser's Git + Data Guide is supplied in `PDFS/Singularity_Git_and_Data_Guide.pdf`; the team handbook and day-by-day plan are in `PDFS/`. If those documents conflict with this contract, update the contract first, then the code.
+
+## Implementation status (25 December 2026)
+
+The format rules above were observed in an audit rebuild on 25 Dec 2026 (61,997 rows, 50 symbols, 2021-12-20 to 2026-12-24; exact Contract 1 header, ISO dates, ticker/date ordering, no duplicate ticker-date rows, no OHLC/positivity violations — see `VALIDATION.md` Python section). The `validation/` modules and the three report files in the Provenance/Validation tables are **planned, not yet implemented**: `schema_checks.py` is a stub raising `NotImplementedError`, and the other check modules do not exist. Flags from the audit (Saturday session 2025-02-01, three symbols one row short, 11 moves beyond ±20%) are not yet recorded in any committed quality report. Treat the Provenance table as the target design until those modules land.

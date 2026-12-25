@@ -55,3 +55,14 @@ Plan for Day 9: compare 20 random rows against NSE historical data (bhavcopy) fo
 - Yahoo Finance is a free public source. Do not send many requests at the same time. Respect its terms of use.
 - Timestamps are UTC. India trades in IST (UTC+5:30). A UTC date of the daily bar matches the IST trading date for this API; confirm on the first parsed rows.
 - Prices from a free source can have late corrections or missing sessions. Every gap and odd row must appear in the quality report.
+
+---
+
+## Addendum (25 December 2026, documentation audit)
+
+The table above records the source plan as assessed on 19 December 2026. Current code (`python/data_pipeline/acquisition/downloader.py`) differs in these particulars, verified by inspection and a rebuild run on 25 Dec 2026:
+
+- Access is via `yfinance` `Ticker(...).history(start="2021-12-19", end=None, interval="1d", auto_adjust=False, actions=False)`; there is no hand-set `User-Agent` header in repository code, and no fixed `period2` (downloads run to the latest available date).
+- Pause between symbols is 1.0 s (not 0.3 s); there are no retries and no skip-existing logic.
+- Audit rebuild observed: 61,997 rows, 50/50 symbols succeeded, 2021-12-20 to 2026-12-24. Generated files are git-ignored and were removed after the audit run.
+- The planned Day 9 second-source comparison (20 random rows vs NSE bhavcopy) has not been run; no comparison log is committed.
