@@ -26,7 +26,7 @@ namespace exchange {
         }
 
         // 4. Calculate executable quantity.
-        int trade_quantity = fmin(
+        int trade_quantity = std::min(
             incoming.remaining_quantity,
             resting->remaining_quantity
         );
