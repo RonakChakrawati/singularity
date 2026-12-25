@@ -4,6 +4,7 @@ REFERENCE.md
 cpp/build/
 cpp/exchange
 cpp/src/main
+build
 
 # Compiled object files
 *.o
