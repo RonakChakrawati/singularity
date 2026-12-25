@@ -19,4 +19,10 @@ namespace exchange{
         int sequence_number;
         OrderStatus status;
     };
+    struct Trade{
+        int buy_order_id;
+        int sell_order_id;
+        int price_ticks;
+        int quantity;
+    };
 }

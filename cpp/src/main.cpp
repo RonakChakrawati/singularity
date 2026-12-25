@@ -144,7 +144,173 @@ int main(){
     assert(book.cancel_order(205) == false);
     assert(!book.get_order_ids(exchange::Side::SELL, 15700).size());
 
+    exchange::OrderBook opposing_book;
 
-    std::cout << "All Day 5, Day 6 and Day 7 tests passed!" << std::endl;
+    // Test 15: BUY incoming -> lowest ASK returned
+    exchange::Order sell8{
+        301, exchange::Side::SELL, 16000,
+        10, 10, 13, exchange::OrderStatus::NEW
+    };
+    exchange::Order sell9{
+        302, exchange::Side::SELL, 15800,
+        10, 10, 14, exchange::OrderStatus::NEW
+    };
+
+    opposing_book.add_order(sell8);
+    opposing_book.add_order(sell9);
+
+    auto best_ask_order = opposing_book.get_best_opposing_order(exchange::Side::BUY);
+
+    assert(best_ask_order.has_value());
+    assert(best_ask_order->order_id == 302);
+    assert(best_ask_order->price_ticks == 15800);
+
+
+    // Test 16: SELL incoming -> highest BID returned
+    exchange::Order buy6{
+        401, exchange::Side::BUY, 14500,
+        10, 10, 15, exchange::OrderStatus::NEW
+    };
+    exchange::Order buy7{
+        402, exchange::Side::BUY, 14900,
+        10, 10, 16, exchange::OrderStatus::NEW
+    };
+
+    opposing_book.add_order(buy6);
+    opposing_book.add_order(buy7);
+
+    auto best_bid_order = opposing_book.get_best_opposing_order(exchange::Side::SELL);
+
+    assert(best_bid_order.has_value());
+    assert(best_bid_order->order_id == 402);
+    assert(best_bid_order->price_ticks == 14900);
+
+
+    // Test 17: FIFO selection at the best opposing price
+    exchange::Order sell10{
+        303, exchange::Side::SELL, 15800,
+        5, 5, 17, exchange::OrderStatus::NEW
+    };
+
+    opposing_book.add_order(sell10);
+
+    auto fifo_order = opposing_book.get_best_opposing_order(exchange::Side::BUY);
+
+    assert(fifo_order.has_value());
+    assert(fifo_order->order_id == 302);
+
+
+    // Test 18: Empty opposing book
+    exchange::OrderBook empty_book;
+
+    auto no_opposing_order =
+        empty_book.get_best_opposing_order(exchange::Side::BUY);
+
+    assert(!no_opposing_order.has_value());
+
+
+    // Test 19: Partial update of an existing BUY order
+    exchange::Order buy8{
+        501, exchange::Side::BUY, 15100,
+        10, 10, 18, exchange::OrderStatus::NEW
+    };
+
+    book.add_order(buy8);
+
+    assert(book.update_order(501, 6) == true);
+
+    auto updated_buy = book.get_order(501);
+    assert(updated_buy.has_value());
+    assert(updated_buy->remaining_quantity == 6);
+    assert(updated_buy->status == exchange::OrderStatus::PARTIALLY_FILLED);
+
+
+    // Test 20: Partial update of an existing SELL order
+    exchange::Order sell11{
+        502, exchange::Side::SELL, 16100,
+        10, 10, 19, exchange::OrderStatus::NEW
+    };
+
+    book.add_order(sell11);
+
+    assert(book.update_order(502, 4) == true);
+
+    auto updated_sell = book.get_order(502);
+    assert(updated_sell.has_value());
+    assert(updated_sell->remaining_quantity == 4);
+    assert(updated_sell->status == exchange::OrderStatus::PARTIALLY_FILLED);
+
+
+    // Test 21: Unchanged quantity is invalid
+    assert(book.update_order(501, 6) == false);
+
+    // Test 22: Increasing remaining quantity is invalid
+    assert(book.update_order(501, 8) == false);
+
+        // Test 23: Negative remaining quantity is invalid
+    assert(book.update_order(501, -1) == false);
+
+        // Test 24: Updating nonexistent order
+    assert(book.update_order(9999, 5) == false);
+
+        // Test 25: Fully filled BUY order is removed
+    assert(book.update_order(501, 0) == true);
+
+    assert(!book.get_order(501).has_value());
+    assert(book.get_order_ids(exchange::Side::BUY, 15100).empty());
+
+        // Test 26: Fully filled SELL order is removed
+    assert(book.update_order(502, 0) == true);
+
+    assert(!book.get_order(502).has_value());
+    assert(book.get_order_ids(exchange::Side::SELL, 16100).empty());
+
+        // Test 27: Partial update must preserve FIFO position
+    exchange::Order buy9{
+        503, exchange::Side::BUY, 15200,
+        10, 10, 20, exchange::OrderStatus::NEW
+    };
+
+    exchange::Order buy10{
+        504, exchange::Side::BUY, 15200,
+        10, 10, 21, exchange::OrderStatus::NEW
+    };
+
+    exchange::Order buy11{
+        505, exchange::Side::BUY, 15200,
+        10, 10, 22, exchange::OrderStatus::NEW
+    };
+
+    book.add_order(buy9);
+    book.add_order(buy10);
+    book.add_order(buy11);
+
+    assert(book.update_order(504, 5) == true);
+
+    std::vector<int> expected_after_update = {503, 504, 505};
+
+    assert(
+        book.get_order_ids(exchange::Side::BUY, 15200)
+        == expected_after_update
+    );
+
+        // Test 28: Removing one order must not erase the entire price level
+    assert(book.update_order(504, 0) == true);
+
+    std::vector<int> expected_after_removal = {503, 505};
+
+    assert(
+        book.get_order_ids(exchange::Side::BUY, 15200)
+        == expected_after_removal
+    );
+
+        // Test 29: Removing last order at a price level
+    assert(book.update_order(503, 0) == true);
+    assert(book.update_order(505, 0) == true);
+
+    assert(book.get_order_ids(exchange::Side::BUY, 15200).empty());
+
+
+    std::cout << "All Day 5, Day 6, Day 7 and Day 8 OrderBook tests passed!" << std::endl;
     return 0;
 }

@@ -10,6 +10,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_executable(exchange
     src/main.cpp
     src/order_book.cpp
+    src/matching_engine.cpp
 )
 
 target_include_directories(exchange PRIVATE
