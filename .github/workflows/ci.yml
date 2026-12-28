@@ -5,8 +5,8 @@ name: CI
 # - C++: configure, build the `exchange` target, run its assert-based
 #   self-checks (Tests 1-29 in cpp/src/main.cpp; OrderBook only -
 #   MatchingEngine has no repository tests yet).
-# - Python: byte-compile all modules; run pytest only if tests exist
-#   (none exist yet - see VALIDATION.md / python/VALIDATION.MD).
+# - Python: byte-compile all modules; run pytest when tests exist
+#   (python/tests/ - backtester/strategy suite; see VALIDATION.md).
 # Making this workflow a *required* check is a GitHub ruleset setting
 # (repo owner action), not something this file alone enforces.
 
@@ -42,7 +42,7 @@ jobs:
       - name: Install dependencies
         run: python -m pip install --upgrade pip pytest pandas yfinance
       - name: Compile all modules
-        run: python -m compileall -q python
+        run: python -m compileall -q python strategy backtester
       - name: Run tests if any exist
         run: |
           if find python -name 'test_*.py' -o -name '*_test.py' | grep -q .; then

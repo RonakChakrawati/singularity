@@ -62,8 +62,12 @@ This reads the approved 50-symbol universe at `data/raw/companies.csv`, download
 │   ├── documentation_compliance_matrix.md
 │   └── trading_engine/       # exchange design note
 ├── PDFS/                     # organiser guides and team handbook/plan (reference)
+├── strategy/main.py          # past-only momentum strategy (horizon entrypoint)
+├── backtester/main.py        # Contract 1 weights backtester (horizon entrypoint)
+├── horizon.yaml              # submission entrypoint config
 ├── python/
 │   ├── README.md, design_note.md, VALIDATION.MD
+│   ├── tests/                # backtester/strategy pytest suite
 │   └── data_pipeline/        # Research/, acquisition/, validation/
 ├── reports/Progress.pdf      # checkpoint progress report
 ├── PROGRESS.md               # auditable team progress record
