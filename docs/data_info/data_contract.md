@@ -75,3 +75,17 @@ The organiser's Git + Data Guide is supplied in `PDFS/Singularity_Git_and_Data_G
 ## Implementation status (25 December 2026)
 
 The format rules above were observed in an audit rebuild on 25 Dec 2026 (61,997 rows, 50 symbols, 2021-12-20 to 2026-12-24; exact Contract 1 header, ISO dates, ticker/date ordering, no duplicate ticker-date rows, no OHLC/positivity violations — see `VALIDATION.md` Python section). The `validation/` modules and the three report files in the Provenance/Validation tables are **planned, not yet implemented**: `schema_checks.py` is a stub raising `NotImplementedError`, and the other check modules do not exist. Flags from the audit (Saturday session 2025-02-01, three symbols one row short, 11 moves beyond ±20%) are not yet recorded in any committed quality report. Treat the Provenance table as the target design until those modules land.
+
+## Integration boundary note — 29 December 2026
+
+The Contract 1 table is the intended input for the strategy and backtester.
+The C++ exchange does not read this file at runtime. The bot is a separate
+Contract 2 TCP client; no session runner or Python-to-C++ adapter is tracked.
+
+## Remote-state clarification (30 December 2026)
+
+Merged PR #17 adds `bots/` to the current tree. The Contract 1 pipeline still
+has no committed §9 quality reports, corporate-action log or second-source
+comparison. The Contract 1 table remains the format target; the 25 December
+row-count evidence is an audit observation, not independent validation of the
+data contract.

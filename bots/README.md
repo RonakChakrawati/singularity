@@ -5,7 +5,13 @@
 
 ## What it does
 
-`bots/main.py` is a conservative, deterministic, Python 3.11+ **standard-library-only** market-making bot speaking **Contract 2 v1** JSON-Lines over TCP. It is built for Part 6 (automated simulator grading), where rule compliance determines pass/fail.
+`bots/main.py` is a conservative, deterministic, Python 3.11+ **standard-library-only** market-making bot implementing the repository's Contract 2 v1 JSON-Lines target over TCP. It is built for Part 6 (automated simulator grading), where rule compliance determines pass/fail.
+
+**Verification boundary:** the organiser's actual `docs/contract2_v1.md` and
+`docs/schemas/` are not present in the inspected repository refs. The bot's
+protocol description and fake-simulator results are implementation-owner
+claims, not proof of exact organiser Contract 2 compliance or independent
+validation.
 
 Key behaviours:
 - Computes a tick-aligned integer reference price from the latest `book_update`: `(best_bid + best_ask) / 2` if both sides exist, else `last_trade`, else the single available side; skips quoting on a completely empty book with `last_trade: null` (still sends `end_step`).

@@ -96,3 +96,12 @@ This note was written before the code (19 December 2026) and is preserved as the
 - §4.6 Validate: only the `schema_checks.py` stub exists and raises `NotImplementedError`. `price_checks.py`, `duplicate_checks.py`, `date_checks.py` and `quality_report.py` do not exist; no quality/coverage reports are generated.
 - §4.7 Export: implemented — combined file sorted by ticker then date in Contract 1 columns, observed 25 Dec 2026 (61,997 rows).
 - §8 open questions: dividend basis recorded as no dividend adjustment (DEC-007, still `proposed`); report location (`data/processed/reports/`) recorded in the data contract but not implemented.
+
+## 10. Remote-state clarification (30 December 2026)
+
+This design note remains a historical pre-coding design record. The current
+reconciliation branch is based on `origin/main` at `77b2cda`, which includes the
+Member 3 bot component and does not replace this pipeline design. The pipeline's missing §9 validators, quality reports,
+adjustment example and second-source comparison remain unverified. The
+strategy and backtester are separate root-level components and are not proof
+that this acquisition pipeline has been independently validated.
