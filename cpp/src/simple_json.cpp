@@ -208,10 +208,65 @@ private:
     }
 };
 
+// Strict UTF-8 validation (rejects overlong forms, surrogates, stray
+// continuation bytes, truncated sequences). Contract 2 transport is UTF-8
+// without BOM; strict parsers (starter engines, the portal harness) reject
+// invalid bytes outright, so we must never echo them back (ME-27).
+namespace detail {
+bool is_valid_utf8_impl(const std::string& text) {
+    std::size_t i = 0;
+    while (i < text.size()) {
+        const auto lead = static_cast<unsigned char>(text[i]);
+        if (lead < 0x80) { ++i; continue; }
+        std::size_t extra = 0;
+        std::uint32_t minimum = 0;
+        if ((lead & 0xE0) == 0xC0) { extra = 1; minimum = 0x80; }
+        else if ((lead & 0xF0) == 0xE0) { extra = 2; minimum = 0x800; }
+        else if ((lead & 0xF8) == 0xF0) { extra = 3; minimum = 0x10000; }
+        else return false;
+        if (i + 1 + extra > text.size()) return false;
+        std::uint32_t codepoint = lead & (extra == 1 ? 0x1F : extra == 2 ? 0x0F : 0x07);
+        for (std::size_t k = 1; k <= extra; ++k) {
+            const auto cont = static_cast<unsigned char>(text[i + k]);
+            if ((cont & 0xC0) != 0x80) return false;
+            codepoint = (codepoint << 6) | (cont & 0x3F);
+        }
+        if (codepoint < minimum || codepoint > 0x10FFFF ||
+            (codepoint >= 0xD800 && codepoint <= 0xDFFF)) {
+            return false;
+        }
+        i += extra + 1;
+    }
+    return true;
+}
+
+// Number of Unicode characters (starter-engine counting rule: every byte
+// that is not a UTF-8 continuation byte starts one character).
+std::size_t utf8_char_count_impl(const std::string& text) {
+    std::size_t count = 0;
+    for (const char c : text) {
+        count += (static_cast<unsigned char>(c) & 0xC0) != 0x80;
+    }
+    return count;
+}
+}  // namespace detail
+
 }  // namespace
+
+bool is_valid_utf8(const std::string& input) {
+    return detail::is_valid_utf8_impl(input);
+}
+
+std::size_t character_count(const std::string& text) {
+    return detail::utf8_char_count_impl(text);
+}
 
 bool parse_object(const std::string& input, Object& output, std::string& error) {
     output.clear();
+    if (!detail::is_valid_utf8_impl(input)) {
+        error = "invalid utf-8";
+        return false;
+    }
     Parser parser(input);
     return parser.parse(output, error);
 }

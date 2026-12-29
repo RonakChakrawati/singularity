@@ -200,6 +200,34 @@ void test_portal_regressions() {
         R"({"type":"cancel","order_id":1.0})", 1);
     assert(contains(output_for(float_cancel, 1),
                     R"({"type":"error","reason":"malformed"})"));
+
+    // ME-28 round 3: client_id length counts CHARACTERS, not bytes.
+    // 32x U+00E9 (2 bytes each = 64 bytes) must be accepted; 33 rejected.
+    std::string cid32_text;
+    for (int i = 0; i < 32; ++i) cid32_text += "\xC3\xA9";
+    const auto mb32 = handler.handle_line(
+        "{\"type\":\"new_order\",\"client_id\":\"" + cid32_text +
+            "\",\"side\":\"buy\",\"price\":100,\"qty\":1}",
+        1);
+    assert(contains(output_for(mb32, 1), R"("status":"accepted")"));
+    std::string cid33_text;
+    for (int i = 0; i < 33; ++i) cid33_text += "\xC3\xA9";
+    const auto mb33 = handler.handle_line(
+        "{\"type\":\"new_order\",\"client_id\":\"" + cid33_text +
+            "\",\"side\":\"buy\",\"price\":100,\"qty\":1}",
+        1);
+    assert(contains(output_for(mb33, 1),
+                    R"({"type":"error","reason":"malformed"})"));
+
+    // ME-27 round 3: invalid UTF-8 anywhere in the line is malformed and
+    // must never be echoed back in an ack (strict harness decoders fail).
+    std::string invalid = "{\"type\":\"new_order\",\"client_id\":\"bad";
+    invalid.push_back(static_cast<char>(0xFF));
+    invalid += "id\",\"side\":\"buy\",\"price\":100,\"qty\":1}";
+    const auto bad_utf8 = handler.handle_line(invalid, 1);
+    assert(contains(output_for(bad_utf8, 1),
+                    R"({"type":"error","reason":"malformed"})"));
+    assert(!contains(output_for(bad_utf8, 1), "bad\xFF"));
 }
 
 }  // namespace
