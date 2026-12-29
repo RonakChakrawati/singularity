@@ -37,13 +37,20 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
-      - name: Configure (Visual Studio 17 2022, x64)
-        run: cmake -S cpp -B cpp/build -G "Visual Studio 17 2022" -A x64
+      - name: Configure (Ninja + MSVC via vcvars)
+        shell: pwsh
+        run: |
+          $vs = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\*\*\VC\Auxiliary\Build\vcvars64.bat" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $vs) { throw "vcvars64.bat not found on runner" }
+          Write-Host "vcvars: $($vs.FullName)"
+          cmd /c "`"$($vs.FullName)`" && cmake -S cpp -B cpp/build -G Ninja -DCMAKE_BUILD_TYPE=Debug"
       - name: Build
-        run: cmake --build cpp/build --config Debug --parallel
+        shell: pwsh
+        run: |
+          $vs = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\*\*\VC\Auxiliary\Build\vcvars64.bat" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+          cmd /c "`"$($vs.FullName)`" && cmake --build cpp/build --parallel"
       - name: Run all C++ tests (exchange, matching, protocol, TCP integration)
-        shell: bash
-        run: ctest --test-dir cpp/build -C Debug --output-on-failure
+        run: ctest --test-dir cpp/build --output-on-failure
 
   python:
     name: Python compile (pytest when tests exist)
