@@ -162,6 +162,47 @@ def main():
         readers[0].lines(1)
         readers[3].lines(1)
 
+        # Portal regressions (ME-27/28): an oversized line split across
+        # packets must produce NO reply until its newline, then exactly one
+        # error + book_update; the connection stays usable afterwards.
+        sockets[2].sendall(b"x" * 3000)
+        time.sleep(.1)
+        # No reply may arrive before the newline completes the line.
+        sockets[2].settimeout(.3)
+        try:
+            extra = sockets[2].recv(8192)
+            raise AssertionError(f"reply before oversized newline: {extra!r}")
+        except (TimeoutError, socket.timeout):
+            pass
+        finally:
+            sockets[2].settimeout(3)
+        sockets[2].sendall(b"x" * 1100 + b"\n")
+        err = readers[2].lines(2)
+        assert err[0] == {"type": "error", "reason": "malformed"}, err
+        assert err[1]["type"] == "book_update", err
+        readers[1].lines(1)
+        readers[0].lines(1)
+        readers[3].lines(1)
+        # Exactly-4096 line (4095 content + newline), split across packets.
+        base = {"type": "new_order", "client_id": "edge-4096", "side": "buy",
+                "price": 100, "qty": 1, "pad": ""}
+        raw = json.dumps(base).encode()
+        base["pad"] = "x" * (4095 - len(raw))
+        raw = json.dumps(base).encode()
+        assert len(raw) == 4095
+        sockets[2].sendall(raw[:3000]); time.sleep(.05); sockets[2].sendall(raw[3000:] + b"\n")
+        # Buys at 100 cross the resting ask (2 left from earlier steps), so
+        # expect ack + fill + book_update to the sender. The resting party
+        # is the long-disconnected client 0, so no other client sees a fill;
+        # bystanders each get only the book_update.
+        edge = readers[2].lines(3)
+        assert edge[0]["status"] == "accepted", edge
+        assert edge[1]["type"] == "fill" and edge[1]["price"] == 100, edge
+        assert edge[2]["type"] == "book_update", edge
+        readers[1].lines(1)
+        readers[0].lines(1)
+        readers[3].lines(1)
+
         # Reset: book_update seq 0 to everyone, book cleared.
         sockets[2].sendall(b'{"type":"reset"}\n')
         for idx in (0, 1, 2, 3):

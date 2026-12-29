@@ -196,33 +196,38 @@ void run_tcp_server(int port) {
                                                  static_cast<std::size_t>(received));
                     while (true) {
                         const std::size_t newline = clients[index].buffer.find('\n');
-                        if (clients[index].discarding_oversized) {
-                            if (newline == std::string::npos) {
-                                clients[index].buffer.clear();
-                                break;
+                        if (newline == std::string::npos) {
+                            // No complete line yet. Only cap memory: once the
+                            // partial line exceeds the transport limit, drop
+                            // its bytes but stay silent until the newline
+                            // arrives — a line is answered exactly once, when
+                            // complete (ME-27/ME-28: never emit error early).
+                            if (!clients[index].discarding_oversized &&
+                                clients[index].buffer.size() > 4096) {
+                                clients[index].discarding_oversized = true;
                             }
-                            clients[index].buffer.erase(0, newline + 1);
-                            clients[index].discarding_oversized = false;
-                            continue;
+                            if (clients[index].discarding_oversized) {
+                                clients[index].buffer.clear();
+                            }
+                            break;
                         }
-                        if (newline == std::string::npos) break;
                         std::string line = clients[index].buffer.substr(0, newline);
                         clients[index].buffer.erase(0, newline + 1);
+                        const bool oversized =
+                            clients[index].discarding_oversized ||
+                            line.size() + 1 > 4096;  // incl. newline (ME-28)
+                        clients[index].discarding_oversized = false;
                         if (!line.empty() && line.back() == '\r') line.pop_back();
 
-                        deliver(protocol.handle_line(line, connection_id));
+                        if (oversized) {
+                            // Exactly one error + book_update for the whole
+                            // oversized line, delivered at its newline.
+                            deliver(protocol.handle_line(std::string(4096, ' '),
+                                                         connection_id));
+                        } else {
+                            deliver(protocol.handle_line(line, connection_id));
+                        }
                         if (dead.count(connection_id) > 0) break;
-                    }
-                    // No newline yet but already at the cap: the finished line
-                    // (content + '\n') would exceed 4096 bytes. Answer once
-                    // with a malformed error, then discard until the newline.
-                    if (dead.count(connection_id) == 0 &&
-                        !clients[index].discarding_oversized &&
-                        clients[index].buffer.size() >= 4096) {
-                        deliver(protocol.handle_line(std::string(4096, ' '),
-                                                     connection_id));
-                        clients[index].buffer.clear();
-                        clients[index].discarding_oversized = true;
                     }
                 }
             }

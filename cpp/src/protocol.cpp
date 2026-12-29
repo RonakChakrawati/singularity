@@ -122,9 +122,15 @@ ResponseBatch ProtocolHandler::handle_line(const std::string& line_text,
     }
     ConnectionState& state = connections_[connection_id];
 
-    // Transport rule: a line is at most 4096 bytes, newline included.
-    if (line_text.size() + 1 > 4096) {
-        return malformed(connection_id);
+    // Transport rule: a line is at most 4096 bytes, newline included. The
+    // TCP layer strips the newline (and any trailing '\r' before judging),
+    // so judge the same way here: content + '\n' must fit in 4096 (ME-28).
+    {
+        std::size_t judged = line_text.size();
+        if (judged > 0 && line_text.back() == '\r') --judged;
+        if (judged + 1 > 4096) {
+            return malformed(connection_id);
+        }
     }
 
     Object request;
@@ -153,6 +159,7 @@ ResponseBatch ProtocolHandler::handle_line(const std::string& line_text,
         last_trade_price_ = 0;
         seq_ = 0;
         next_order_id_ = 1;
+        issued_order_ids_.clear();
         for (auto& entry : connections_) {
             entry.second.client_ids.clear();
         }
@@ -228,6 +235,7 @@ ResponseBatch ProtocolHandler::handle_line(const std::string& line_text,
         if (result.status == OrderStatus::REJECTED) {
             return reject_new_order(connection_id, *client_id, "bad_qty");
         }
+        issued_order_ids_.insert(result.order_id);
 
         ResponseBatch batch;
         {
@@ -294,9 +302,10 @@ ResponseBatch ProtocolHandler::handle_line(const std::string& line_text,
         const int oid = static_cast<int>(*order_id);
 
         // Reason precedence: unknown_order, already_filled, already_cancelled,
-        // not_owner.
+        // not_owner. "Known" means this engine issued the id since reset
+        // (ME-08) — never infer it from current book status.
         const OrderStatus status = engine_.status_of(oid);
-        const bool known = engine_.has_seen_order(oid);
+        const bool known = issued_order_ids_.count(oid) > 0;
         if (!known) {
             return reject_cancel(connection_id, oid, "unknown_order");
         }

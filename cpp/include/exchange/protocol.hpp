@@ -36,6 +36,7 @@ private:
 
     MatchingEngine engine_;
     std::map<int, ConnectionState> connections_;
+    std::set<int> issued_order_ids_;  // every order_id handed out since reset
     std::uint64_t seq_ = 0;
     int next_owner_id_ = 1;
     int next_order_id_ = 1;
