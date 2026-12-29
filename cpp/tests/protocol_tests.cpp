@@ -183,6 +183,23 @@ void test_portal_regressions() {
     const auto after_bad = handler.handle_line(
         R"({"type":"new_order","client_id":"after-bad","side":"buy","price":100,"qty":1})", 1);
     assert(contains(output_for(after_bad, 1), R"("status":"accepted")"));
+
+    // ME-08 round 2: any integer order_id (negative/zero/huge) on cancel is
+    // well-formed and must be rejected unknown_order, never malformed.
+    for (const char* line : {
+             R"({"type":"cancel","order_id":-5})",
+             R"({"type":"cancel","order_id":0})",
+             R"({"type":"cancel","order_id":2147483648})",
+             R"({"type":"cancel","order_id":9999999999})",
+         }) {
+        const auto reply = handler.handle_line(line, 1);
+        assert(contains(output_for(reply, 1), R"("reason":"unknown_order")"));
+    }
+    // Non-integer order_id stays malformed.
+    const auto float_cancel = handler.handle_line(
+        R"({"type":"cancel","order_id":1.0})", 1);
+    assert(contains(output_for(float_cancel, 1),
+                    R"({"type":"error","reason":"malformed"})"));
 }
 
 }  // namespace

@@ -203,6 +203,20 @@ def main():
         readers[0].lines(1)
         readers[3].lines(1)
 
+        # ME-08 round 2: integer-but-never-issued cancels (negative/huge)
+        # are rejected unknown_order with a book_update, never malformed,
+        # and the connection stays usable.
+        for oid in (-5, 0, 2147483648, 9999999999):
+            sockets[2].sendall(
+                (json.dumps({"type": "cancel", "order_id": oid}) + "\n").encode())
+            reply = readers[2].lines(2)
+            assert reply[0]["status"] == "rejected", (oid, reply)
+            assert reply[0]["reason"] == "unknown_order", (oid, reply)
+            assert reply[1]["type"] == "book_update", (oid, reply)
+            readers[1].lines(1)
+            readers[0].lines(1)
+            readers[3].lines(1)
+
         # Reset: book_update seq 0 to everyone, book cleared.
         sockets[2].sendall(b'{"type":"reset"}\n')
         for idx in (0, 1, 2, 3):
