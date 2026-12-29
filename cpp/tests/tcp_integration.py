@@ -240,6 +240,26 @@ def main():
         readers[0].lines(1)
         readers[3].lines(1)
 
+        # ME-27 round 4: \u escapes decode to real UTF-8 in echoes;
+        # duplicate keys keep the last value; bad numbers are malformed.
+        sockets[2].sendall(rb'{"type":"new_order","client_id":"caf\u00e9-9","side":"buy","price":100,"qty":1}' + b"\n")
+        esc = readers[2].lines(2)
+        assert esc[0]["status"] == "accepted" and esc[0]["client_id"] == "café-9", esc
+        assert esc[1]["type"] == "book_update", esc
+        readers[1].lines(1); readers[0].lines(1); readers[3].lines(1)
+        sockets[2].sendall(b'{"type":"cancel","type":"new_order","client_id":"dupk9","side":"buy","price":100,"qty":1}\n')
+        dup = readers[2].lines(2)
+        assert dup[0]["for"] == "new_order" and dup[0]["status"] == "accepted", dup
+        readers[1].lines(1); readers[0].lines(1); readers[3].lines(1)
+        sockets[2].sendall(b'{"type":"new_order","client_id":"lead0","side":"buy","qty":01,"price":100}\n')
+        ln = readers[2].lines(2)
+        assert ln[0] == {"type": "error", "reason": "malformed"}, ln
+        readers[1].lines(1); readers[0].lines(1); readers[3].lines(1)
+        sockets[2].sendall(b'{"type":"new_order","client_id":"otint","side":"buy","qty":1,"price":100,"order_type":5}\n')
+        ot = readers[2].lines(2)
+        assert ot[0] == {"type": "error", "reason": "malformed"}, ot
+        readers[1].lines(1); readers[0].lines(1); readers[3].lines(1)
+
         # Reset: book_update seq 0 to everyone, book cleared.
         sockets[2].sendall(b'{"type":"reset"}\n')
         for idx in (0, 1, 2, 3):

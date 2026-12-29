@@ -183,8 +183,13 @@ ResponseBatch ProtocolHandler::handle_line(const std::string& line_text,
             simple_json::character_count(*client_id) > 32) {
             return malformed(connection_id);
         }
-        // order_type (if present) must be limit|market, else malformed.
+        // order_type (if present) must be the STRING limit|market, else
+        // malformed — a non-string order_type is not silently a limit.
+        const Value* raw_order_type = field(request, "order_type");
         const auto order_type = string_field(request, "order_type");
+        if (raw_order_type != nullptr && !order_type.has_value()) {
+            return malformed(connection_id);
+        }
         const bool is_market =
             order_type.has_value() && *order_type == "market";
         if (order_type.has_value() && *order_type != "limit" && *order_type != "market") {

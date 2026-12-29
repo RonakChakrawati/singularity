@@ -228,6 +228,48 @@ void test_portal_regressions() {
     assert(contains(output_for(bad_utf8, 1),
                     R"({"type":"error","reason":"malformed"})"));
     assert(!contains(output_for(bad_utf8, 1), "bad\xFF"));
+
+    // ME-27 round 4: \u escapes decode to real UTF-8 (echo must match the
+    // decoded client_id, not '?' placeholders); lone surrogates malformed.
+    const auto esc = handler.handle_line(
+        R"({"type":"new_order","client_id":"caf\u00e9-1","side":"buy","price":100,"qty":1})", 1);
+    assert(contains(output_for(esc, 1), R"("status":"accepted")"));
+    assert(contains(output_for(esc, 1), "caf\xC3\xA9-1"));
+    const auto pair = handler.handle_line(
+        R"({"type":"new_order","client_id":"face-\ud83d\ude00","side":"buy","price":100,"qty":1})", 1);
+    assert(contains(output_for(pair, 1), R"("status":"accepted")"));
+    assert(contains(output_for(pair, 1), "\xF0\x9F\x98\x80"));
+    const auto lone = handler.handle_line(
+        R"({"type":"new_order","client_id":"lone-\ud83d","side":"buy","price":100,"qty":1})", 1);
+    assert(contains(output_for(lone, 1), R"({"type":"error","reason":"malformed"})"));
+
+    // Duplicate keys: standard parsers keep the LAST value (starters too).
+    const auto dup = handler.handle_line(
+        R"({"type":"cancel","type":"new_order","client_id":"dupk","side":"buy","price":100,"qty":1})", 1);
+    assert(contains(output_for(dup, 1), R"("for":"new_order")"));
+
+    // Strict number grammar: leading zeros / dangling dot are malformed.
+    for (const char* line : {
+             R"({"type":"new_order","client_id":"n1","side":"buy","qty":01,"price":100})",
+             R"({"type":"cancel","order_id":01})",
+             R"({"type":"new_order","client_id":"n2","side":"buy","qty":1,"price":100.})",
+         }) {
+        const auto reply = handler.handle_line(line, 1);
+        assert(contains(output_for(reply, 1),
+                        R"({"type":"error","reason":"malformed"})"));
+    }
+
+    // Non-string order_type is malformed, never silently a limit.
+    const auto bad_ot = handler.handle_line(
+        R"({"type":"new_order","client_id":"ot1","side":"buy","qty":1,"price":100,"order_type":5})", 1);
+    assert(contains(output_for(bad_ot, 1),
+                    R"({"type":"error","reason":"malformed"})"));
+
+    // VT (0x0B) is not JSON whitespace: line is malformed, engine stays up.
+    const auto vt = handler.handle_line(
+        std::string("{\"type\":\"reset\"") + '\x0b' + "}", 1);
+    assert(contains(output_for(vt, 1),
+                    R"({"type":"error","reason":"malformed"})"));
 }
 
 }  // namespace

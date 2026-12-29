@@ -24,12 +24,10 @@ public:
             if (!consume(':')) return fail(error, "expected colon");
             skip_space();
 
-            if (output.find(key) != output.end()) {
-                return fail(error, "duplicate field");
-            }
             Value value;
             if (!parse_value(value, error)) return false;
-            output.emplace(std::move(key), std::move(value));
+            // Standard parsers (both starters) keep the LAST duplicate key.
+            output[std::move(key)] = std::move(value);
 
             skip_space();
             if (consume('}')) return finish(error);
@@ -50,9 +48,15 @@ private:
     }
 
     void skip_space() {
-        while (position_ < input_.size() &&
-               std::isspace(static_cast<unsigned char>(input_[position_]))) {
-            ++position_;
+        // JSON whitespace only (RFC 8259): space, tab, LF, CR. isspace()
+        // would also accept VT/FF, which strict parsers reject (ME-27).
+        while (position_ < input_.size()) {
+            const char c = input_[position_];
+            if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
+                ++position_;
+            } else {
+                break;
+            }
         }
     }
 
@@ -110,7 +114,44 @@ private:
                         if (digit < 0) return fail(error, "invalid unicode escape");
                         codepoint = codepoint * 16 + digit;
                     }
-                    output.push_back(codepoint <= 0x7f ? static_cast<char>(codepoint) : '?');
+                    // Surrogate pairs decode to one code point; lone
+                    // surrogates are invalid (strict parsers reject them).
+                    if (codepoint >= 0xD800 && codepoint <= 0xDBFF) {
+                        if (position_ + 6 > input_.size() ||
+                            input_[position_] != '\\' || input_[position_ + 1] != 'u') {
+                            return fail(error, "lone high surrogate");
+                        }
+                        position_ += 2;
+                        int low = 0;
+                        for (int i = 0; i < 4; ++i) {
+                            int digit = hex_value(input_[position_++]);
+                            if (digit < 0) return fail(error, "invalid unicode escape");
+                            low = low * 16 + digit;
+                        }
+                        if (low < 0xDC00 || low > 0xDFFF) {
+                            return fail(error, "invalid low surrogate");
+                        }
+                        codepoint = 0x10000 + ((codepoint - 0xD800) << 10) +
+                                    (low - 0xDC00);
+                    } else if (codepoint >= 0xDC00 && codepoint <= 0xDFFF) {
+                        return fail(error, "lone low surrogate");
+                    }
+                    // Encode as real UTF-8 so echoes match strict decoders.
+                    if (codepoint < 0x80) {
+                        output.push_back(static_cast<char>(codepoint));
+                    } else if (codepoint < 0x800) {
+                        output.push_back(static_cast<char>(0xC0 | (codepoint >> 6)));
+                        output.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+                    } else if (codepoint < 0x10000) {
+                        output.push_back(static_cast<char>(0xE0 | (codepoint >> 12)));
+                        output.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F)));
+                        output.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+                    } else {
+                        output.push_back(static_cast<char>(0xF0 | (codepoint >> 18)));
+                        output.push_back(static_cast<char>(0x80 | ((codepoint >> 12) & 0x3F)));
+                        output.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F)));
+                        output.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+                    }
                     break;
                 }
                 default: return fail(error, "invalid escape");
@@ -150,25 +191,48 @@ private:
 
         const std::size_t start = position_;
         if (input_[position_] == '-') ++position_;
-        const std::size_t digits = position_;
-        while (position_ < input_.size() &&
-               std::isdigit(static_cast<unsigned char>(input_[position_]))) {
+        // Strict JSON number grammar: int part is '0' or [1-9][0-9]* (no
+        // leading zeros); fraction needs >=1 digit; exponent needs >=1
+        // digit. Invalid numbers are parse errors, not free-form tokens —
+        // strict parsers (both starters) reject them outright (ME-27).
+        if (position_ < input_.size() && input_[position_] == '0') {
             ++position_;
-        }
-        if (digits == position_) return fail(error, "invalid value");
-
-        bool integer_value = true;
-        if (position_ < input_.size() &&
-            (input_[position_] == '.' || input_[position_] == 'e' ||
-             input_[position_] == 'E')) {
-            integer_value = false;
+        } else {
+            const std::size_t int_begin = position_;
             while (position_ < input_.size() &&
-                   (std::isdigit(static_cast<unsigned char>(input_[position_])) ||
-                    input_[position_] == '.' || input_[position_] == 'e' ||
-                    input_[position_] == 'E' || input_[position_] == '+' ||
-                    input_[position_] == '-')) {
+                   std::isdigit(static_cast<unsigned char>(input_[position_]))) {
                 ++position_;
             }
+            if (position_ == int_begin) return fail(error, "invalid value");
+            if (input_[int_begin] == '0' && position_ > int_begin + 1) {
+                return fail(error, "leading zero in number");
+            }
+        }
+        bool integer_value = true;
+        if (position_ < input_.size() && input_[position_] == '.') {
+            integer_value = false;
+            ++position_;
+            const std::size_t frac_begin = position_;
+            while (position_ < input_.size() &&
+                   std::isdigit(static_cast<unsigned char>(input_[position_]))) {
+                ++position_;
+            }
+            if (position_ == frac_begin) return fail(error, "missing fraction digits");
+        }
+        if (position_ < input_.size() &&
+            (input_[position_] == 'e' || input_[position_] == 'E')) {
+            integer_value = false;
+            ++position_;
+            if (position_ < input_.size() &&
+                (input_[position_] == '+' || input_[position_] == '-')) {
+                ++position_;
+            }
+            const std::size_t exp_begin = position_;
+            while (position_ < input_.size() &&
+                   std::isdigit(static_cast<unsigned char>(input_[position_]))) {
+                ++position_;
+            }
+            if (position_ == exp_begin) return fail(error, "missing exponent digits");
         }
         if (!integer_value) {
             output.type = Type::Unsupported;
