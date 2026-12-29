@@ -37,13 +37,27 @@ def send(sock, obj):
     sock.sendall((json.dumps(obj) + "\n").encode())
 
 
+def free_port():
+    """Ask the OS for an ephemeral port (avoids fixed-port collisions and
+    Windows Hyper-V excluded ranges). Small race before the engine binds,
+    acceptable for a local smoke test."""
+    probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+    finally:
+        probe.close()
+
+
 def main():
     executable = sys.argv[1]
-    port = 19126
+    port = free_port()
+    # stderr to DEVNULL: piping it and reading after terminate() can deadlock
+    # or raise on Windows (TerminateProcess has no SIGTERM semantics). Engine
+    # diagnostics are not asserted by this test.
     server = subprocess.Popen([executable, "--port", str(port)],
                               stdout=subprocess.DEVNULL,
-                              stderr=subprocess.PIPE,
-                              text=True)
+                              stderr=subprocess.DEVNULL)
     sockets = []
     readers = []
     try:

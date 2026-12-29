@@ -5,6 +5,7 @@ name: CI
 # - C++: configure, build all targets, run exchange assert self-checks
 #   (Tests 1-29 in cpp/src/main.cpp), matching_engine_tests,
 #   protocol_tests, and the TCP integration test via CTest.
+# - C++ (Windows/MSVC): same build + full CTest suite on windows-latest.
 # - Python: byte-compile all modules; run pytest when tests exist
 #   (python/tests/ - backtester/strategy suite; see VALIDATION.md).
 # Making this workflow a *required* check is a GitHub ruleset setting
@@ -30,6 +31,19 @@ jobs:
         run: cmake --build cpp/build --parallel
       - name: Run all C++ tests (exchange, matching, protocol, TCP integration)
         run: ctest --test-dir cpp/build --output-on-failure
+
+  cpp-windows:
+    name: C++ MSVC build and tests (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Configure (Visual Studio 17 2022, x64)
+        run: cmake -S cpp -B cpp/build -G "Visual Studio 17 2022" -A x64
+      - name: Build
+        run: cmake --build cpp/build --config Debug --parallel
+      - name: Run all C++ tests (exchange, matching, protocol, TCP integration)
+        shell: bash
+        run: ctest --test-dir cpp/build -C Debug --output-on-failure
 
   python:
     name: Python compile (pytest when tests exist)
