@@ -135,12 +135,63 @@ void test_cancel_reasons_and_self_trade() {
     assert(contains(output_for(market, 2), R"("reason":"market_unfilled")"));
 }
 
+// Portal regressions ME-08/27/28: unknown cancel never crashes and stays
+// unknown after trades; 4096/4097 boundaries; 32-char client_id boundary.
+void test_portal_regressions() {
+    exchange::ProtocolHandler handler;
+    handler.add_connection(1);
+
+    // ME-08: unknown cancel on a fresh engine, then engine still answers.
+    const auto unknown = handler.handle_line(R"({"type":"cancel","order_id":424242})", 1);
+    assert(contains(output_for(unknown, 1), R"("reason":"unknown_order")"));
+    assert(contains(output_for(unknown, 1), R"("seq":1)"));
+
+    const auto alive = handler.handle_line(
+        R"({"type":"new_order","client_id":"alive","side":"buy","price":100,"qty":1})", 1);
+    assert(contains(output_for(alive, 1), R"("order_id":1)"));
+
+    // ME-28: line of exactly 4096 bytes incl. newline is within transport
+    // limit (4095 content + '\n'); padding field must be ignored.
+    std::string padded =
+        R"({"type":"new_order","client_id":"pad-4096","side":"buy","price":100,"qty":1,"pad":")";
+    padded += std::string(4095 - padded.size() - 2, 'x');  // + closing '"}' = 4095
+    padded += "\"}";
+    assert(padded.size() == 4095);
+    const auto at_limit = handler.handle_line(padded, 1);
+    assert(contains(output_for(at_limit, 1), R"("status":"accepted")"));
+
+    // 4096 content bytes (+newline = 4097) => exactly one malformed reply.
+    std::string over =
+        R"({"type":"new_order","client_id":"pad-4097","side":"buy","price":100,"qty":1,"pad":")";
+    over += std::string(4096 - over.size() - 2, 'x');
+    over += "\"}";
+    assert(over.size() == 4096);
+    const auto over_limit = handler.handle_line(over, 1);
+    assert(contains(output_for(over_limit, 1), R"({"type":"error","reason":"malformed"})"));
+
+    // ME-28 client_id boundary: 32 accepted, 33 malformed.
+    const auto cid32 = handler.handle_line(
+        R"({"type":"new_order","client_id":"cccccccccccccccccccccccccccccccc","side":"buy","price":100,"qty":1})", 1);
+    assert(contains(output_for(cid32, 1), R"("status":"accepted")"));
+    const auto cid33 = handler.handle_line(
+        R"({"type":"new_order","client_id":"ddddddddddddddddddddddddddddddddd","side":"buy","price":100,"qty":1})", 1);
+    assert(contains(output_for(cid33, 1), R"({"type":"error","reason":"malformed"})"));
+
+    // ME-27: bad line, then a valid order on the SAME connection.
+    const auto bad = handler.handle_line("not json at all", 1);
+    assert(contains(output_for(bad, 1), R"({"type":"error","reason":"malformed"})"));
+    const auto after_bad = handler.handle_line(
+        R"({"type":"new_order","client_id":"after-bad","side":"buy","price":100,"qty":1})", 1);
+    assert(contains(output_for(after_bad, 1), R"("status":"accepted")"));
+}
+
 }  // namespace
 
 int main() {
     test_trades_and_broadcast();
     test_rejections_and_malformed();
     test_cancel_reasons_and_self_trade();
+    test_portal_regressions();
     std::cout << "Protocol tests passed!\n";
     return 0;
 }
