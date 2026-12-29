@@ -173,3 +173,28 @@ Day 7 adds SELL-side FIFO ordering (`201,202,203`), FIFO preservation after midd
 Day 8 (PR #12) adds Tests 15–18 for `get_best_opposing_order` (lowest ask for BUY, highest bid for SELL, FIFO-first at the best price, empty side) and Tests 19–29 for `update_order`/`get_order` (partial BUY/SELL updates with `PARTIALLY_FILLED`, rejection of unchanged/increased/negative/nonexistent updates, removal at zero, FIFO preservation, empty-level removal).
 
 These are assertion-based checks, not a comprehensive unit-test suite. **They do not call `MatchingEngine::match_order` at all:** crossing behaviour, trade fields, and post-trade book state have no repository tests (an uncommitted audit probe on 25 Dec 2026 observed correct trade fields with book quantities unchanged; see `VALIDATION.md` M1–M6). They also do not test duplicate rejection, invalid inputs, or lifecycle status transitions (including `OrderStatus::CANCELLED`). In a Release build with `NDEBUG`, `assert` checks are disabled. Builder/audit output on 25 Dec 2026 IST was `All Day 5, Day 6, Day 7 and Day 8 OrderBook tests passed!` (exit 0, clean build); this is builder self-testing, not independent validation. Exact commands and observed results are recorded in `VALIDATION.md`.
+
+## 10. Current implementation addendum — 29 December 2026
+
+The current working tree has implemented the previously planned matching and
+server layers while retaining the original `exchange` executable:
+
+- `MatchingEngine::submit()` validates IDs, sides, quantities, limit/market
+  prices, duplicate IDs and same-owner crossing orders.
+- Matching loops over the best opposing level, preserves FIFO at equal prices,
+  emits fills at resting prices, updates remaining quantities, removes filled
+  orders and empty levels, rests a limit remainder, and expires a market
+  remainder.
+- `MatchingEngine::cancel_owned()` rejects cancellation by a different owner;
+  successful cancellation records `CANCELLED` and removes the active order.
+- `ProtocolHandler` and `tcp_server.cpp` implement newline-delimited JSON
+  routing with per-client buffers, four-or-more-client polling, fill routing,
+  book-update broadcasts, 4096-byte rejection, global message sequencing and
+  reset-to-sequence-zero behavior.
+- The C++ test suite now includes the original OrderBook checks, matching
+  behavior, protocol routing/validation, and a black-box TCP integration test.
+
+The organiser file `docs/contract2_v1.md` is not present in this checkout or
+any inspected Git ref. Therefore the protocol implementation is recorded as
+task-aligned working behavior, not as independently confirmed exact Contract
+2 compliance. The missing file must be compared before submission.

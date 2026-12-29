@@ -2,9 +2,10 @@ name: CI
 
 # Git + Data Guide §4: run tests on every pull request.
 # Current checks reflect what actually exists on main:
-# - C++: configure, build the `exchange` target, run its assert-based
-#   self-checks (Tests 1-29 in cpp/src/main.cpp; OrderBook only -
-#   MatchingEngine has no repository tests yet).
+# - C++: configure, build all targets, run exchange assert self-checks
+#   (Tests 1-29 in cpp/src/main.cpp), matching_engine_tests,
+#   protocol_tests, and the TCP integration test via CTest.
+# - C++ (Windows/MSVC): same build + full CTest suite on windows-latest.
 # - Python: byte-compile all modules; run pytest when tests exist
 #   (python/tests/ - backtester/strategy suite; see VALIDATION.md).
 # Making this workflow a *required* check is a GitHub ruleset setting
@@ -28,8 +29,28 @@ jobs:
         run: cmake -S cpp -B cpp/build
       - name: Build
         run: cmake --build cpp/build --parallel
-      - name: Run OrderBook self-checks
-        run: ./cpp/build/exchange
+      - name: Run all C++ tests (exchange, matching, protocol, TCP integration)
+        run: ctest --test-dir cpp/build --output-on-failure
+
+  cpp-windows:
+    name: C++ MSVC build and tests (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Configure (Ninja + MSVC via vcvars)
+        shell: pwsh
+        run: |
+          $vs = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\*\*\VC\Auxiliary\Build\vcvars64.bat" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $vs) { throw "vcvars64.bat not found on runner" }
+          Write-Host "vcvars: $($vs.FullName)"
+          cmd /c "`"$($vs.FullName)`" && cmake -S cpp -B cpp/build -G Ninja -DCMAKE_BUILD_TYPE=Debug"
+      - name: Build
+        shell: pwsh
+        run: |
+          $vs = Get-ChildItem "C:\Program Files\Microsoft Visual Studio\*\*\VC\Auxiliary\Build\vcvars64.bat" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+          cmd /c "`"$($vs.FullName)`" && cmake --build cpp/build --parallel"
+      - name: Run all C++ tests (exchange, matching, protocol, TCP integration)
+        run: ctest --test-dir cpp/build --output-on-failure
 
   python:
     name: Python compile (pytest when tests exist)
