@@ -101,3 +101,33 @@ Still pending from that record (now partly superseded by the 25 Dec audit run ab
 - MatchingEngine trade generation is implemented for a single best opposing order only; book-state updates after trades are not implemented.
 - No randomised/fuzz tests, no benchmarks, no socket/protocol tests on `main`.
 - Historical verbatim Day 1–7 validation tables are preserved in git history (e.g. commit `5fa32a0`); this file consolidates them with the Day 8 and 25 Dec 2026 audit evidence above. Do not overwrite run records — append new dated entries.
+
+## Current working-tree verification — 29 December 2026
+
+These results were run on the current `feature/trading-engine` working tree.
+They are builder/integration evidence, not independent Member 3 sign-off.
+
+Environment: macOS arm64, CMake 4.3.0, Apple clang, C++17, Python 3.15.2.
+
+| ID | Command | Expected | Observed | Status |
+|---|---|---|---|---|
+| W-BOOK-001 | `cmake --build cpp/build --parallel && ./cpp/build/exchange` | Existing executable builds and all original checks pass | `All Day 5, Day 6, Day 7 and Day 8 OrderBook tests passed!` | Pass (builder) |
+| W-MATCH-001 | `./cpp/build/matching_engine_tests` | FIFO, multi-level fills, market expiry, duplicate/self-trade/cancel behavior pass | `MatchingEngine tests passed!` | Pass (builder) |
+| W-PROTO-001 | `./cpp/build/protocol_tests` | Client IDs, broadcast routing, malformed sequencing, tick validation and reset pass | `Protocol tests passed!` | Pass (builder) |
+| W-CTEST-001 | `ctest --test-dir cpp/build --output-on-failure` | All registered tests pass | `100% tests passed, 0 tests failed out of 4` | Pass (builder; TCP run required elevated localhost bind permission) |
+| W-TCP-001 | CTest `tcp_integration_self_check` | Four clients; fragmentation; fills; ownership; disconnect persistence; malformed/oversized input; reset | `TCP integration passed` | Pass (local integration) |
+
+The tracked tests are:
+
+- `cpp/src/main.cpp`: the preserved 29 OrderBook assertions;
+- `cpp/tests/matching_engine_tests.cpp`: price-time matching, partial and
+  multi-level fills, market remainder expiry, cancellation and rejection;
+- `cpp/tests/protocol_tests.cpp`: client-ID collision, broadcast, sequence,
+  tick-size validation and reset;
+- `cpp/tests/tcp_integration.py`: four-client black-box TCP behavior.
+
+The organiser-supplied `docs/contract2_v1.md` is not present in the current
+checkout or any inspected Git ref. Consequently, the protocol rows above
+prove the implemented task-aligned behavior but do not constitute an exact
+organiser Contract 2 compliance sign-off. Compare the implementation against
+that file before submission if it becomes available.
