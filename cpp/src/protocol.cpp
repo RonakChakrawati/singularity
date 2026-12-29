@@ -176,9 +176,11 @@ ResponseBatch ProtocolHandler::handle_line(const std::string& line_text,
     }
 
     if (*type == "new_order") {
-        // client_id: missing/not a string of 1..32 chars => malformed.
+        // client_id: missing/not a string of 1..32 CHARACTERS => malformed.
+        // Length counts Unicode characters, not bytes (starter rule; ME-28).
         const auto client_id = string_field(request, "client_id");
-        if (!client_id.has_value() || client_id->empty() || client_id->size() > 32) {
+        if (!client_id.has_value() || client_id->empty() ||
+            simple_json::character_count(*client_id) > 32) {
             return malformed(connection_id);
         }
         // order_type (if present) must be limit|market, else malformed.

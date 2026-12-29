@@ -217,6 +217,29 @@ def main():
             readers[0].lines(1)
             readers[3].lines(1)
 
+        # ME-28 round 3: client_id length counts CHARACTERS (32 multibyte
+        # chars = 64 bytes must be accepted); invalid UTF-8 is malformed.
+        mb32 = {"type": "new_order", "client_id": "é" * 32,
+                "side": "buy", "price": 100, "qty": 1}
+        sockets[2].sendall((json.dumps(mb32, ensure_ascii=False) + "\n").encode("utf-8"))
+        mb = readers[2].lines(3)
+        # mb32 buy @100 crosses the last resting ask unit, so the sender gets
+        # ack + fill + book_update; bystanders get only the book_update.
+        assert mb[0]["status"] == "accepted", mb
+        assert mb[0]["client_id"] == "é" * 32, mb[0]
+        assert mb[1]["type"] == "fill" and mb[1]["price"] == 100, mb
+        assert mb[2]["type"] == "book_update", mb
+        readers[1].lines(1)
+        readers[0].lines(1)
+        readers[3].lines(1)
+        sockets[2].sendall(b'{"type":"new_order","client_id":"bad\xffid","side":"buy","price":100,"qty":1}\n')
+        badu = readers[2].lines(2)
+        assert badu[0] == {"type": "error", "reason": "malformed"}, badu
+        assert badu[1]["type"] == "book_update", badu
+        readers[1].lines(1)
+        readers[0].lines(1)
+        readers[3].lines(1)
+
         # Reset: book_update seq 0 to everyone, book cleared.
         sockets[2].sendall(b'{"type":"reset"}\n')
         for idx in (0, 1, 2, 3):

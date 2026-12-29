@@ -21,6 +21,9 @@ struct Value {
 using Object = std::map<std::string, Value>;
 
 bool parse_object(const std::string& input, Object& output, std::string& error);
+bool is_valid_utf8(const std::string& input);
+// Unicode character count (starter-engine rule: non-continuation bytes).
+std::size_t character_count(const std::string& input);
 std::string quote(const std::string& input);
 std::string integer(std::int64_t value);
 
