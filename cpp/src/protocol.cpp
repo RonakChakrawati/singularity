@@ -122,13 +122,14 @@ ResponseBatch ProtocolHandler::handle_line(const std::string& line_text,
     }
     ConnectionState& state = connections_[connection_id];
 
-    // Transport rule: a line is at most 4096 bytes, newline included. The
-    // TCP layer strips the newline (and any trailing '\r' before judging),
-    // so judge the same way here: content + '\n' must fit in 4096 (ME-28).
+    // Transport rule (spec + starter engines): a line is at most 4096 bytes
+    // newline included, i.e. content must be < 4096 bytes. The TCP layer has
+    // stripped the newline (and any trailing '\r'), so judge content here:
+    // 4095 content bytes is the largest valid line (ME-28 boundary).
     {
         std::size_t judged = line_text.size();
         if (judged > 0 && line_text.back() == '\r') --judged;
-        if (judged + 1 > 4096) {
+        if (judged >= 4096) {
             return malformed(connection_id);
         }
     }
@@ -295,11 +296,27 @@ ResponseBatch ProtocolHandler::handle_line(const std::string& line_text,
     }
 
     if (*type == "cancel") {
-        const auto order_id = integer_field(request, "order_id");
-        if (!order_id.has_value() || *order_id < 0 || *order_id > 2147483647LL) {
+        // Spec: malformed only when order_id is missing or not an integer.
+        // Any integer (0, negative, huge) is a well-formed cancel that the
+        // engine has never issued => rejected/unknown_order (ME-08).
+        const Value* raw_order_id = field(request, "order_id");
+        if (raw_order_id == nullptr || !raw_order_id->is_integer()) {
             return malformed(connection_id);
         }
-        const int oid = static_cast<int>(*order_id);
+        const long long raw_id = raw_order_id->integer;
+        if (raw_id < -2147483648LL || raw_id > 2147483647LL ||
+            issued_order_ids_.count(static_cast<int>(raw_id)) == 0) {
+            // Echo the exact integer the sender supplied.
+            ResponseBatch batch;
+            std::ostringstream out;
+            out << "{\"type\":\"ack\",\"for\":\"cancel\",\"order_id\":" << raw_id
+                << ",\"status\":\"rejected\",\"reason\":\"unknown_order\"}\n";
+            batch[connection_id] += out.str();
+            ++seq_;
+            append_book_update(batch);
+            return batch;
+        }
+        const int oid = static_cast<int>(raw_id);
 
         // Reason precedence: unknown_order, already_filled, already_cancelled,
         // not_owner. "Known" means this engine issued the id since reset

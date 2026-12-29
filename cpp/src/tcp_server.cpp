@@ -203,7 +203,7 @@ void run_tcp_server(int port) {
                             // arrives — a line is answered exactly once, when
                             // complete (ME-27/ME-28: never emit error early).
                             if (!clients[index].discarding_oversized &&
-                                clients[index].buffer.size() > 4096) {
+                                clients[index].buffer.size() >= 4096) {
                                 clients[index].discarding_oversized = true;
                             }
                             if (clients[index].discarding_oversized) {
@@ -213,9 +213,11 @@ void run_tcp_server(int port) {
                         }
                         std::string line = clients[index].buffer.substr(0, newline);
                         clients[index].buffer.erase(0, newline + 1);
+                        // Valid iff content < 4096 bytes (4096 incl. newline);
+                        // protocol layer re-judges identically (ME-28).
                         const bool oversized =
                             clients[index].discarding_oversized ||
-                            line.size() + 1 > 4096;  // incl. newline (ME-28)
+                            line.size() >= 4096;
                         clients[index].discarding_oversized = false;
                         if (!line.empty() && line.back() == '\r') line.pop_back();
 
