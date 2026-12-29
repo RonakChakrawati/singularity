@@ -99,11 +99,7 @@ OrderResult MatchingEngine::submit(const Order& order) {
     working.status = OrderStatus::ACCEPTED;
     working.sequence_number = static_cast<int>(next_sequence_++);
 
-    if (book_.has_crossing_owner(working.side, working.type,
-                                 working.price_ticks, working.owner_id)) {
-        result.reason = RejectReason::SELF_TRADE;
-        return result;
-    }
+    // Contract 2 v1 permits self-trades; no owner-based rejection here.
 
     while (working.remaining_quantity > 0) {
         auto resting = book_.get_best_opposing_order(working.side);
@@ -170,6 +166,12 @@ OrderBookSnapshot MatchingEngine::snapshot() const {
 
 OrderStatus MatchingEngine::status_of(int order_id) const {
     return book_.status_of(order_id);
+}
+
+bool MatchingEngine::has_seen_order(int order_id) const {
+    if (order_id <= 0) return false;
+    return book_.has_seen_id(order_id) ||
+           book_.status_of(order_id) != OrderStatus::REJECTED;
 }
 
 int MatchingEngine::order_remaining_quantity(int order_id) const {

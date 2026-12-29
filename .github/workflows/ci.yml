@@ -2,9 +2,9 @@ name: CI
 
 # Git + Data Guide §4: run tests on every pull request.
 # Current checks reflect what actually exists on main:
-# - C++: configure, build the `exchange` target, run its assert-based
-#   self-checks (Tests 1-29 in cpp/src/main.cpp; OrderBook only -
-#   MatchingEngine has no repository tests yet).
+# - C++: configure, build all targets, run exchange assert self-checks
+#   (Tests 1-29 in cpp/src/main.cpp), matching_engine_tests,
+#   protocol_tests, and the TCP integration test via CTest.
 # - Python: byte-compile all modules; run pytest when tests exist
 #   (python/tests/ - backtester/strategy suite; see VALIDATION.md).
 # Making this workflow a *required* check is a GitHub ruleset setting
@@ -28,8 +28,8 @@ jobs:
         run: cmake -S cpp -B cpp/build
       - name: Build
         run: cmake --build cpp/build --parallel
-      - name: Run OrderBook self-checks
-        run: ./cpp/build/exchange
+      - name: Run all C++ tests (exchange, matching, protocol, TCP integration)
+        run: ctest --test-dir cpp/build --output-on-failure
 
   python:
     name: Python compile (pytest when tests exist)

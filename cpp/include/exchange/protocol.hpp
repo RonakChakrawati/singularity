@@ -5,13 +5,21 @@
 
 #include <cstdint>
 #include <map>
+#include <set>
 #include <string>
 
 namespace exchange {
 
-// A response batch maps each live connection to the newline-delimited output
-// that must be written to it. Keeping routing here makes the TCP loop small
-// and lets protocol tests exercise ownership and broadcast ordering directly.
+// Contract 2 v1 (Starter Pack docs/contract2_v1.md + docs/schemas/):
+// - inbound: new_order{client_id,side:buy|sell,price?,qty,order_type?},
+//            cancel{order_id}, reset{tick? 1|5|10}
+// - outbound per inbound message, in order: ack to sender, fills (incoming
+//   order's fill first, then resting order's), cancelled for a market
+//   remainder, then one book_update{seq,bids,asks,last_trade} to every
+//   connected client (top-5 levels). Malformed lines get
+//   {"type":"error","reason":"malformed"} to sender, then book_update to all.
+// - seq increments on every book_update; reset answers book_update seq 0
+//   only. Engine assigns order_ids; client_id is per-connection unique.
 using ResponseBatch = std::map<int, std::string>;
 
 class ProtocolHandler {
@@ -21,32 +29,26 @@ public:
     ResponseBatch handle_line(const std::string& line, int connection_id);
 
 private:
-    struct ClientSession {
-        int owner_id = 0;
-        std::string client_key;
-        bool registered = false;
+    struct ConnectionState {
+        int owner_id = 0;                  // 0 until first accepted order on this connection
+        std::set<std::string> client_ids;  // client_ids seen on this connection since reset
     };
 
     MatchingEngine engine_;
-    std::map<int, ClientSession> connections_;
-    std::map<std::string, int> client_connections_;
-    std::map<std::string, int> client_owner_ids_;
-    std::uint64_t sequence_ = 0;
+    std::map<int, ConnectionState> connections_;
+    std::uint64_t seq_ = 0;
     int next_owner_id_ = 1;
+    int next_order_id_ = 1;
     int tick_size_ = 1;
     int last_trade_price_ = 0;
     bool has_last_trade_ = false;
 
-    ResponseBatch reject(int connection_id, std::uint64_t sequence,
-                         RejectReason reason, int order_id = 0,
-                         const std::string& message = "") const;
-    std::string book_update(std::uint64_t sequence) const;
-    void append_book_update(ResponseBatch& batch, std::uint64_t sequence) const;
-    bool register_client(int connection_id, const std::string& key,
-                         int& owner_id, RejectReason& reason);
-    bool owner_for_request(int connection_id, const std::map<std::string,
-                           simple_json::Value>& request, int& owner_id,
-                           RejectReason& reason);
+    std::string book_update_line() const;
+    void append_book_update(ResponseBatch& batch) const;
+    ResponseBatch malformed(int connection_id);
+    ResponseBatch reject_new_order(int connection_id, const std::string& client_id,
+                                   const char* reason);
+    ResponseBatch reject_cancel(int connection_id, int order_id, const char* reason);
 };
 
 }  // namespace exchange

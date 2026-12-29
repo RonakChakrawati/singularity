@@ -68,9 +68,8 @@ void test_rejection_and_ownership() {
     exchange::MatchingEngine engine;
     assert(engine.submit(limit(20, exchange::Side::SELL, 100, 4, 7)).status ==
            exchange::OrderStatus::ACCEPTED);
-    assert(engine.submit(limit(21, exchange::Side::BUY, 101, 1, 7)).reason ==
-           exchange::RejectReason::SELF_TRADE);
-    assert(engine.submit(limit(21, exchange::Side::BUY, 101, 1, 8)).status ==
+    // Contract 2 v1 permits self-trades: same owner crosses and fills.
+    assert(engine.submit(limit(21, exchange::Side::BUY, 101, 1, 7)).status ==
            exchange::OrderStatus::FILLED);
     assert(engine.submit(limit(21, exchange::Side::BUY, 101, 1, 8)).reason ==
            exchange::RejectReason::DUPLICATE_ORDER_ID);

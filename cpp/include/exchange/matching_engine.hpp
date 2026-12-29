@@ -13,6 +13,7 @@ namespace exchange {
         int order_owner(int order_id) const;
         OrderBookSnapshot snapshot() const;
         OrderStatus status_of(int order_id) const;
+        bool has_seen_order(int order_id) const;
         int order_remaining_quantity(int order_id) const;
         std::optional<int> best_bids() const;
         std::optional<int> best_asks() const;

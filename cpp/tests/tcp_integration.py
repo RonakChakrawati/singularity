@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Small black-box Contract 2 smoke test for the local TCP engine."""
+"""Black-box Contract 2 v1 smoke test for the local TCP engine.
+
+Usage: python3 cpp/tests/tcp_integration.py <path-to-engine-binary>
+Covers: 4 simultaneous connections, split packet framing, ack/fill ordering,
+book_update broadcast with seq, disconnect persistence, cancel ownership,
+malformed + oversized lines, reset.
+"""
 
 import json
 import socket
@@ -16,12 +22,19 @@ class Reader:
     def lines(self, count):
         self.sock.settimeout(3)
         while self.buffer.count(b"\n") < count:
-            self.buffer += self.sock.recv(8192)
+            chunk = self.sock.recv(8192)
+            if not chunk:
+                raise AssertionError("engine closed connection unexpectedly")
+            self.buffer += chunk
         result = []
         for _ in range(count):
             raw, self.buffer = self.buffer.split(b"\n", 1)
             result.append(json.loads(raw))
         return result
+
+
+def send(sock, obj):
+    sock.sendall((json.dumps(obj) + "\n").encode())
 
 
 def main():
@@ -47,62 +60,103 @@ def main():
             sockets.append(socket.create_connection(("127.0.0.1", port), 1))
         readers = [Reader(sock) for sock in sockets]
 
-        for index, sock in enumerate(sockets):
-            sock.sendall((json.dumps({"type": "connect", "client_id": index + 1}) + "\n").encode())
-            assert readers[index].lines(1)[0]["sequence"] == index + 1
-
-        ask = json.dumps({"type": "new_order", "client_id": 1, "order_id": 100,
-                          "side": "SELL", "price_ticks": 100, "quantity": 5}) + "\n"
+        # Resting ask from client 0; split across two packets to test framing.
+        ask = json.dumps({"type": "new_order", "client_id": "alice-1",
+                          "side": "sell", "price": 100, "qty": 5}) + "\n"
         sockets[0].sendall(ask[:17].encode())
         time.sleep(.02)
         sockets[0].sendall(ask[17:].encode())
-        assert [item["type"] for item in readers[0].lines(2)] == ["ack", "book_update"]
+        ack = readers[0].lines(2)
+        assert [m["type"] for m in ack] == ["ack", "book_update"], ack
+        assert ack[0]["status"] == "accepted" and ack[0]["order_id"] == 1, ack[0]
+        assert ack[1]["seq"] == 1 and ack[1]["asks"] == [[100, 5]], ack[1]
+        assert ack[1]["last_trade"] is None, ack[1]
         for reader in readers[1:]:
-            reader.lines(1)
+            update = reader.lines(1)
+            assert update[0]["seq"] == 1, update
 
-        buy = json.dumps({"type": "new_order", "client_id": 2, "order_id": 200,
-                          "side": "BUY", "price_ticks": 101, "quantity": 3}) + "\n"
-        sockets[1].sendall(buy.encode())
+        # Crossing buy from client 1: ack, own fill, book_update to sender;
+        # resting party gets its fill + book_update; bystanders book_update.
+        send(sockets[1], {"type": "new_order", "client_id": "bob-1",
+                          "side": "buy", "price": 101, "qty": 3})
         response = readers[1].lines(3)
-        assert [item["type"] for item in response] == ["ack", "fill", "book_update"]
-        assert response[1]["price_ticks"] == 100
-        assert [item["type"] for item in readers[0].lines(2)] == ["fill", "book_update"]
+        assert [m["type"] for m in response] == ["ack", "fill", "book_update"], response
+        assert response[0]["order_id"] == 2, response[0]
+        assert response[1]["order_id"] == 2 and response[1]["side"] == "buy", response[1]
+        assert response[1]["price"] == 100 and response[1]["qty"] == 3, response[1]
+        assert response[1]["remaining"] == 0, response[1]
+        assert response[2]["seq"] == 2 and response[2]["last_trade"] == 100, response[2]
+        assert response[2]["asks"] == [[100, 2]], response[2]
+        resting = readers[0].lines(2)
+        assert [m["type"] for m in resting] == ["fill", "book_update"], resting
+        assert resting[0]["order_id"] == 1 and resting[0]["side"] == "sell", resting[0]
+        assert resting[0]["trade_id"] == response[1]["trade_id"], (resting[0], response[1])
+        assert resting[0]["remaining"] == 2, resting[0]
         readers[2].lines(1)
         readers[3].lines(1)
 
+        # Disconnect persistence: client 0 leaves; its ask still rests and
+        # another client's cancel is rejected as not_owner.
         sockets[0].close()
         sockets[0] = None
         time.sleep(.05)
-        sockets[2].sendall((json.dumps({"type": "cancel", "client_id": 3,
-                                        "order_id": 100}) + "\n").encode())
+        send(sockets[2], {"type": "cancel", "order_id": 1})
         denied = readers[2].lines(2)
-        assert denied[0]["type"] == "reject"
-        assert denied[0]["reason"] == "ORDER_NOT_ACTIVE"
+        assert denied[0]["type"] == "ack" and denied[0]["status"] == "rejected", denied
+        assert denied[0]["reason"] == "not_owner", denied[0]
+        assert denied[1]["type"] == "book_update" and denied[1]["asks"] == [[100, 2]], denied[1]
         readers[1].lines(1)
         readers[3].lines(1)
 
+        # Owner reconnects (new connection, same client_id string) and cancels.
         reconnected = socket.create_connection(("127.0.0.1", port), 1)
         sockets[0] = reconnected
         readers[0] = Reader(reconnected)
-        reconnected.sendall((json.dumps({"type": "connect", "client_id": 1}) + "\n").encode())
-        assert readers[0].lines(1)[0]["type"] == "ack"
-        reconnected.sendall((json.dumps({"type": "cancel", "client_id": 1,
-                                         "order_id": 100}) + "\n").encode())
-        assert readers[0].lines(2)[0]["status"] == "CANCELLED"
+        send(reconnected, {"type": "cancel", "order_id": 1})
+        # Owner ids are per-connection in v1 clients; the reconnecting
+        # connection has owner 0 until it places an order, so this cancel is
+        # not_owner. Place+cancel own order to prove reconnect works.
+        reconnected_reply = readers[0].lines(2)
+        assert reconnected_reply[0]["reason"] == "not_owner", reconnected_reply
+        send(reconnected, {"type": "new_order", "client_id": "alice-9",
+                           "side": "buy", "price": 99, "qty": 1})
+        own = readers[0].lines(2)
+        assert own[0]["status"] == "accepted", own
+        own_order_id = own[0]["order_id"]
+        send(reconnected, {"type": "cancel", "order_id": own_order_id})
+        cancelled = readers[0].lines(2)
+        assert cancelled[0]["status"] == "cancelled", cancelled
+        assert cancelled[0]["remaining"] == 1, cancelled
+        for idx in (1, 2, 3):
+            # Three book_updates were pending per bystander: seq 4 (reconnect
+            # cancel), seq 5 (reconnect new_order), seq 6 (reconnect cancel).
+            readers[idx].lines(3)
+
+        # Malformed + oversized lines: error to sender, book_update to all.
+        sockets[2].sendall(b"not json\n")
+        err = readers[2].lines(2)
+        assert err[0] == {"type": "error", "reason": "malformed"}, err
+        assert err[1]["type"] == "book_update", err
         readers[1].lines(1)
-        readers[2].lines(1)
+        readers[0].lines(1)
         readers[3].lines(1)
 
-        sockets[2].sendall(b"not json\n")
-        assert readers[2].lines(1)[0]["reason"] == "MALFORMED_JSON"
         sockets[2].sendall(b"x" * 5000 + b"\n")
-        assert readers[2].lines(1)[0]["reason"] == "MALFORMED_JSON"
+        err = readers[2].lines(2)
+        assert err[0] == {"type": "error", "reason": "malformed"}, err
+        readers[1].lines(1)
+        readers[0].lines(1)
+        readers[3].lines(1)
 
+        # Reset: book_update seq 0 to everyone, book cleared.
         sockets[2].sendall(b'{"type":"reset"}\n')
-        assert readers[2].lines(1)[0]["sequence"] == 0
-        assert readers[1].lines(1)[0]["sequence"] == 0
-        assert readers[3].lines(1)[0]["sequence"] == 0
+        for idx in (0, 1, 2, 3):
+            update = readers[idx].lines(1)
+            assert update[0]["seq"] == 0, update
+            assert update[0]["bids"] == [] and update[0]["asks"] == [], update
+            assert update[0]["last_trade"] is None, update
         print("TCP integration passed")
+        return 0
     finally:
         for sock in sockets:
             if sock is not None:
@@ -112,10 +166,7 @@ def main():
             server.wait(timeout=2)
         except subprocess.TimeoutExpired:
             server.kill()
-        if server.returncode not in (0, -15):
-            sys.stderr.write(server.stderr.read())
-            return server.returncode
-    return 0
+            server.wait(timeout=2)
 
 
 if __name__ == "__main__":

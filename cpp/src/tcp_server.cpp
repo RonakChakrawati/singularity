@@ -2,6 +2,7 @@
 
 #include "exchange/protocol.hpp"
 
+#include <algorithm>
 #include <arpa/inet.h>
 #include <cerrno>
 #include <csignal>
@@ -10,6 +11,7 @@
 #include <iostream>
 #include <map>
 #include <poll.h>
+#include <set>
 #include <sys/socket.h>
 #include <unistd.h>
 #include <vector>
@@ -38,17 +40,20 @@ bool send_all(int fd, const std::string& text) {
     return true;
 }
 
-bool send_batch(const exchange::ResponseBatch& batch,
-                const std::vector<Client>& clients) {
+// Sends to every recipient; returns the connection_ids whose send failed so
+// the caller removes exactly those clients (never the sender by default).
+std::vector<int> send_batch(const exchange::ResponseBatch& batch,
+                            const std::vector<Client>& clients) {
     std::map<int, int> descriptors;
     for (const Client& client : clients) descriptors[client.connection_id] = client.fd;
+    std::vector<int> failed;
     for (const auto& [connection_id, text] : batch) {
         auto descriptor = descriptors.find(connection_id);
         if (descriptor != descriptors.end() && !send_all(descriptor->second, text)) {
-            return false;
+            failed.push_back(connection_id);
         }
     }
-    return true;
+    return failed;
 }
 
 }  // namespace
@@ -114,22 +119,32 @@ void run_tcp_server(int port) {
             }
         }
 
-        for (int index = static_cast<int>(polled_clients) - 1; index >= 0; --index) {
-            const short events = descriptors[index + 1].revents;
-            bool remove = (events & (POLLERR | POLLHUP | POLLNVAL)) != 0;
+        // Removals are deferred to a sweep after this poll round so that a
+        // failed send to one recipient never removes the sender (or shifts
+        // indices mid-iteration).
+        std::set<int> dead;
+        auto deliver = [&](const exchange::ResponseBatch& batch) {
+            for (int id : send_batch(batch, clients)) dead.insert(id);
+        };
 
-            if (!remove && (events & POLLIN) != 0) {
+        for (int index = static_cast<int>(polled_clients) - 1; index >= 0; --index) {
+            const int connection_id = clients[index].connection_id;
+            if (dead.count(connection_id) > 0) continue;
+
+            const short events = descriptors[index + 1].revents;
+            bool peer_gone = (events & (POLLERR | POLLHUP | POLLNVAL)) != 0;
+
+            if (!peer_gone && (events & POLLIN) != 0) {
                 char buffer[4096];
                 const ssize_t received = ::recv(clients[index].fd, buffer,
                                                 sizeof(buffer), 0);
                 if (received <= 0) {
-                    remove = true;
+                    peer_gone = true;
                 } else {
                     clients[index].buffer.append(buffer,
                                                  static_cast<std::size_t>(received));
-                    std::size_t newline = 0;
                     while (true) {
-                        newline = clients[index].buffer.find('\n');
+                        const std::size_t newline = clients[index].buffer.find('\n');
                         if (clients[index].discarding_oversized) {
                             if (newline == std::string::npos) {
                                 clients[index].buffer.clear();
@@ -144,31 +159,39 @@ void run_tcp_server(int port) {
                         clients[index].buffer.erase(0, newline + 1);
                         if (!line.empty() && line.back() == '\r') line.pop_back();
 
-                        const exchange::ResponseBatch batch = protocol.handle_line(
-                            line, clients[index].connection_id);
-                        if (!send_batch(batch, clients)) remove = true;
-                        if (remove) break;
+                        deliver(protocol.handle_line(line, connection_id));
+                        if (dead.count(connection_id) > 0) break;
                     }
-                    if (!remove && clients[index].buffer.size() > 4096) {
-                        const exchange::ResponseBatch batch = protocol.handle_line(
-                            std::string(4097, ' '), clients[index].connection_id);
-                        if (!send_batch(batch, clients)) {
-                            remove = true;
-                        } else {
-                            clients[index].buffer.clear();
-                            clients[index].discarding_oversized = true;
-                        }
+                    // No newline yet but already at the cap: the finished line
+                    // (content + '\n') would exceed 4096 bytes. Answer once
+                    // with a malformed error, then discard until the newline.
+                    if (dead.count(connection_id) == 0 &&
+                        !clients[index].discarding_oversized &&
+                        clients[index].buffer.size() >= 4096) {
+                        deliver(protocol.handle_line(std::string(4096, ' '),
+                                                     connection_id));
+                        clients[index].buffer.clear();
+                        clients[index].discarding_oversized = true;
                     }
                 }
             }
 
-            if (remove) {
-                std::cerr << "Client disconnected: "
-                          << clients[index].connection_id << '\n';
-                protocol.remove_connection(clients[index].connection_id);
-                ::close(clients[index].fd);
-                clients.erase(clients.begin() + index);
+            if (peer_gone) dead.insert(connection_id);
+        }
+
+        if (!dead.empty()) {
+            std::vector<Client> survivors;
+            survivors.reserve(clients.size());
+            for (auto& client : clients) {
+                if (dead.count(client.connection_id) > 0) {
+                    std::cerr << "Client disconnected: " << client.connection_id << '\n';
+                    protocol.remove_connection(client.connection_id);
+                    ::close(client.fd);
+                } else {
+                    survivors.push_back(std::move(client));
+                }
             }
+            clients = std::move(survivors);
         }
     }
 

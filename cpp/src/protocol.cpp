@@ -1,5 +1,6 @@
 #include "exchange/protocol.hpp"
 
+#include <algorithm>
 #include <optional>
 #include <sstream>
 
@@ -16,33 +17,27 @@ const Value* field(const Object& object, const std::string& name) {
     return it == object.end() ? nullptr : &it->second;
 }
 
-std::optional<int> integer_field(const Object& object, const std::string& name) {
+std::optional<long long> integer_field(const Object& object, const std::string& name) {
     const Value* value = field(object, name);
     if (value == nullptr || !value->is_integer()) return std::nullopt;
-    if (value->integer < -2147483648LL || value->integer > 2147483647LL) {
-        return std::nullopt;
-    }
-    return static_cast<int>(value->integer);
+    return value->integer;
 }
 
-std::optional<std::string> string_field(const Object& object,
-                                        const std::string& name) {
+std::optional<std::string> string_field(const Object& object, const std::string& name) {
     const Value* value = field(object, name);
     if (value == nullptr || !value->is_string()) return std::nullopt;
     return value->string;
 }
 
-std::string line(std::ostringstream& output) {
-    output << '\n';
-    return output.str();
-}
-
-std::string client_json(const std::string& key) {
-    bool numeric = !key.empty();
-    for (char value : key) {
-        if (value < '0' || value > '9') numeric = false;
-    }
-    return numeric ? key : simple_json::quote(key);
+std::string fill_line(const Fill& fill, int order_id, const char* side, int remaining) {
+    std::ostringstream out;
+    out << "{\"type\":\"fill\",\"order_id\":" << order_id
+        << ",\"trade_id\":" << fill.trade_id
+        << ",\"side\":\"" << side << "\""
+        << ",\"price\":" << fill.price_ticks
+        << ",\"qty\":" << fill.quantity
+        << ",\"remaining\":" << remaining << "}\n";
+    return out.str();
 }
 
 }  // namespace
@@ -52,117 +47,72 @@ void ProtocolHandler::add_connection(int connection_id) {
 }
 
 void ProtocolHandler::remove_connection(int connection_id) {
-    auto it = connections_.find(connection_id);
-    if (it == connections_.end()) return;
-    if (it->second.registered) client_connections_.erase(it->second.client_key);
-    connections_.erase(it);
+    connections_.erase(connection_id);
 }
 
-ResponseBatch ProtocolHandler::reject(int connection_id, std::uint64_t sequence,
-                                      RejectReason reason, int order_id,
-                                      const std::string& message) const {
-    std::ostringstream output;
-    output << "{\"type\":\"reject\",\"sequence\":" << sequence;
-    if (order_id != 0) output << ",\"order_id\":" << order_id;
-    output << ",\"reason\":" << simple_json::quote(to_string(reason));
-    if (!message.empty()) {
-        output << ",\"message\":" << simple_json::quote(message);
-    }
-    output << "}\n";
-    return {{connection_id, output.str()}};
-}
-
-std::string ProtocolHandler::book_update(std::uint64_t sequence) const {
+std::string ProtocolHandler::book_update_line() const {
     const OrderBookSnapshot snapshot = engine_.snapshot();
-    std::ostringstream output;
-    output << "{\"type\":\"book_update\",\"sequence\":" << sequence;
-    output << ",\"best_bid\":";
-    if (snapshot.bids.empty()) output << "null";
-    else output << snapshot.bids.front().price_ticks;
-    output << ",\"best_ask\":";
-    if (snapshot.asks.empty()) output << "null";
-    else output << snapshot.asks.front().price_ticks;
-    output << ",\"last_trade_price\":";
-    if (has_last_trade_) output << last_trade_price_;
-    else output << "null";
-    output << ",\"bids\":[";
-    for (std::size_t i = 0; i < snapshot.bids.size(); ++i) {
-        if (i != 0) output << ',';
-        const auto& level = snapshot.bids[i];
-        output << "{\"price_ticks\":" << level.price_ticks
-               << ",\"total_quantity\":"
-               << engine_.level_quantity(Side::BUY, level.price_ticks)
-               << ",\"order_count\":" << level.order_ids.size() << '}';
+    std::ostringstream out;
+    out << "{\"type\":\"book_update\",\"seq\":" << seq_ << ",\"bids\":[";
+    const std::size_t bid_count = std::min<std::size_t>(snapshot.bids.size(), 5);
+    for (std::size_t i = 0; i < bid_count; ++i) {
+        if (i != 0) out << ',';
+        out << '[' << snapshot.bids[i].price_ticks << ','
+            << engine_.level_quantity(Side::BUY, snapshot.bids[i].price_ticks) << ']';
     }
-    output << "],\"asks\":[";
-    for (std::size_t i = 0; i < snapshot.asks.size(); ++i) {
-        if (i != 0) output << ',';
-        const auto& level = snapshot.asks[i];
-        output << "{\"price_ticks\":" << level.price_ticks
-               << ",\"total_quantity\":"
-               << engine_.level_quantity(Side::SELL, level.price_ticks)
-               << ",\"order_count\":" << level.order_ids.size() << '}';
+    out << "],\"asks\":[";
+    const std::size_t ask_count = std::min<std::size_t>(snapshot.asks.size(), 5);
+    for (std::size_t i = 0; i < ask_count; ++i) {
+        if (i != 0) out << ',';
+        out << '[' << snapshot.asks[i].price_ticks << ','
+            << engine_.level_quantity(Side::SELL, snapshot.asks[i].price_ticks) << ']';
     }
-    output << "]}\n";
-    return output.str();
+    out << "],\"last_trade\":";
+    if (has_last_trade_) out << last_trade_price_;
+    else out << "null";
+    out << "}\n";
+    return out.str();
 }
 
-void ProtocolHandler::append_book_update(ResponseBatch& batch,
-                                         std::uint64_t sequence) const {
-    const std::string update = book_update(sequence);
-    for (const auto& [connection_id, session] : connections_) {
-        (void)session;
-        batch[connection_id] += update;
+void ProtocolHandler::append_book_update(ResponseBatch& batch) const {
+    const std::string update = book_update_line();
+    for (const auto& entry : connections_) {
+        batch[entry.first] += update;
     }
 }
 
-bool ProtocolHandler::register_client(int connection_id, const std::string& key,
-                                      int& owner_id, RejectReason& reason) {
-    auto& session = connections_[connection_id];
-    auto current = client_connections_.find(key);
-    if (current != client_connections_.end() && current->second != connection_id) {
-        reason = RejectReason::DUPLICATE_CLIENT_ID;
-        return false;
-    }
-
-    if (session.registered && session.client_key != key) {
-        client_connections_.erase(session.client_key);
-    }
-
-    if (!session.registered || session.client_key != key) {
-        auto owner = client_owner_ids_.find(key);
-        if (owner == client_owner_ids_.end()) {
-            session.owner_id = next_owner_id_++;
-            client_owner_ids_[key] = session.owner_id;
-        } else {
-            session.owner_id = owner->second;
-        }
-        session.client_key = key;
-        session.registered = true;
-        client_connections_[key] = connection_id;
-    }
-    owner_id = session.owner_id;
-    return true;
+ResponseBatch ProtocolHandler::malformed(int connection_id) {
+    ResponseBatch batch;
+    batch[connection_id] += "{\"type\":\"error\",\"reason\":\"malformed\"}\n";
+    ++seq_;
+    append_book_update(batch);
+    return batch;
 }
 
-bool ProtocolHandler::owner_for_request(int connection_id, const Object& request,
-                                        int& owner_id, RejectReason& reason) {
-    std::string key;
-    if (const Value* value = field(request, "client_id"); value != nullptr) {
-        if (value->type == Type::Integer) key = std::to_string(value->integer);
-        else if (value->type == Type::String) key = value->string;
-        else {
-            reason = RejectReason::INVALID_REQUEST;
-            return false;
-        }
-        if (key.empty()) {
-            reason = RejectReason::INVALID_REQUEST;
-            return false;
-        }
-    } else {
-        key = "@connection:" + std::to_string(connection_id);
-    }
-    return register_client(connection_id, key, owner_id, reason);
+ResponseBatch ProtocolHandler::reject_new_order(int connection_id,
+                                                const std::string& client_id,
+                                                const char* reason) {
+    ResponseBatch batch;
+    std::ostringstream out;
+    out << "{\"type\":\"ack\",\"for\":\"new_order\",\"client_id\":"
+        << simple_json::quote(client_id)
+        << ",\"status\":\"rejected\",\"reason\":\"" << reason << "\"}\n";
+    batch[connection_id] += out.str();
+    ++seq_;
+    append_book_update(batch);
+    return batch;
+}
+
+ResponseBatch ProtocolHandler::reject_cancel(int connection_id, int order_id,
+                                             const char* reason) {
+    ResponseBatch batch;
+    std::ostringstream out;
+    out << "{\"type\":\"ack\",\"for\":\"cancel\",\"order_id\":" << order_id
+        << ",\"status\":\"rejected\",\"reason\":\"" << reason << "\"}\n";
+    batch[connection_id] += out.str();
+    ++seq_;
+    append_book_update(batch);
+    return batch;
 }
 
 ResponseBatch ProtocolHandler::handle_line(const std::string& line_text,
@@ -170,189 +120,214 @@ ResponseBatch ProtocolHandler::handle_line(const std::string& line_text,
     if (connections_.find(connection_id) == connections_.end()) {
         add_connection(connection_id);
     }
+    ConnectionState& state = connections_[connection_id];
+
+    // Transport rule: a line is at most 4096 bytes, newline included.
+    if (line_text.size() + 1 > 4096) {
+        return malformed(connection_id);
+    }
 
     Object request;
     std::string parse_error;
-    const std::uint64_t message_sequence = ++sequence_;
-    if (line_text.size() > 4096 ||
-        !simple_json::parse_object(line_text, request, parse_error)) {
-        return reject(connection_id, message_sequence, RejectReason::MALFORMED_JSON,
-                      0, "Request must be one JSON object no larger than 4096 bytes");
+    if (!simple_json::parse_object(line_text, request, parse_error)) {
+        return malformed(connection_id);
     }
 
     const auto type = string_field(request, "type");
     if (!type.has_value()) {
-        return reject(connection_id, message_sequence, RejectReason::INVALID_REQUEST,
-                      0, "Missing string field: type");
+        return malformed(connection_id);
     }
 
     if (*type == "reset") {
-        int new_tick_size = tick_size_;
-        if (const Value* value = field(request, "tick_size"); value != nullptr) {
+        int new_tick = tick_size_;
+        if (const Value* value = field(request, "tick"); value != nullptr) {
             if (!value->is_integer() ||
                 (value->integer != 1 && value->integer != 5 && value->integer != 10)) {
-                return reject(connection_id, message_sequence,
-                              RejectReason::INVALID_TICK_SIZE);
+                return malformed(connection_id);
             }
-            new_tick_size = static_cast<int>(value->integer);
+            new_tick = static_cast<int>(value->integer);
         }
         engine_.reset();
-        tick_size_ = new_tick_size;
+        tick_size_ = new_tick;
         has_last_trade_ = false;
         last_trade_price_ = 0;
-        client_connections_.clear();
-        client_owner_ids_.clear();
-        for (auto& [id, session] : connections_) {
-            (void)id;
-            session = ClientSession{};
+        seq_ = 0;
+        next_order_id_ = 1;
+        for (auto& entry : connections_) {
+            entry.second.client_ids.clear();
         }
-        sequence_ = 0;
+        // Owner ids restart too: client_ids were cleared, and order_ids may
+        // be reused after reset per the clarified rule.
+        next_owner_id_ = 1;
+        for (auto& entry : connections_) {
+            entry.second.owner_id = 0;
+        }
         ResponseBatch batch;
-        append_book_update(batch, 0);
+        append_book_update(batch);
         return batch;
     }
 
-    if (*type == "connect") {
-        const Value* value = field(request, "client_id");
-        if (value == nullptr ||
-            (value->type != Type::Integer && value->type != Type::String)) {
-            return reject(connection_id, message_sequence, RejectReason::INVALID_REQUEST,
-                          0, "connect requires client_id");
-        }
-        const std::string key = value->type == Type::Integer
-                                    ? std::to_string(value->integer)
-                                    : value->string;
-        int owner_id = 0;
-        RejectReason reason = RejectReason::NONE;
-        if (!register_client(connection_id, key, owner_id, reason)) {
-            return reject(connection_id, message_sequence, reason);
-        }
-        std::ostringstream output;
-        output << "{\"type\":\"ack\",\"sequence\":" << message_sequence
-               << ",\"client_id\":" << client_json(key)
-               << ",\"status\":\"ACCEPTED\"}\n";
-        return {{connection_id, output.str()}};
-    }
-
     if (*type == "new_order") {
-        const auto order_id = integer_field(request, "order_id");
-        const auto quantity = integer_field(request, "quantity");
-        const auto side = string_field(request, "side");
-        if (!order_id.has_value() || !quantity.has_value() || !side.has_value()) {
-            return reject(connection_id, message_sequence, RejectReason::INVALID_REQUEST,
-                          0, "new_order requires integer order_id, string side and integer quantity");
+        // client_id: missing/not a string of 1..32 chars => malformed.
+        const auto client_id = string_field(request, "client_id");
+        if (!client_id.has_value() || client_id->empty() || client_id->size() > 32) {
+            return malformed(connection_id);
         }
-        Order order;
-        order.order_id = *order_id;
-        order.original_quantity = *quantity;
-        order.remaining_quantity = *quantity;
-        if (*side == "BUY") order.side = Side::BUY;
-        else if (*side == "SELL") order.side = Side::SELL;
-        else return reject(connection_id, message_sequence, RejectReason::INVALID_SIDE,
-                           *order_id);
-
+        // order_type (if present) must be limit|market, else malformed.
         const auto order_type = string_field(request, "order_type");
-        if (order_type.has_value() && *order_type == "MARKET") order.type = OrderType::MARKET;
-        else if (order_type.has_value() && *order_type != "LIMIT") {
-            return reject(connection_id, message_sequence, RejectReason::INVALID_REQUEST,
-                          *order_id, "order_type must be LIMIT or MARKET");
-        }
-        const auto price = integer_field(request, "price_ticks");
-        order.price_ticks = price.value_or(0);
-        if (order.type == OrderType::LIMIT && !price.has_value()) {
-            return reject(connection_id, message_sequence, RejectReason::INVALID_PRICE,
-                          *order_id);
+        const bool is_market =
+            order_type.has_value() && *order_type == "market";
+        if (order_type.has_value() && *order_type != "limit" && *order_type != "market") {
+            return malformed(connection_id);
         }
 
-        int tick_size = tick_size_;
-        if (const Value* value = field(request, "tick_size"); value != nullptr) {
-            if (!value->is_integer() ||
-                (value->integer != 1 && value->integer != 5 && value->integer != 10)) {
-                return reject(connection_id, message_sequence,
-                              RejectReason::INVALID_TICK_SIZE, *order_id);
+        // Reject precedence (v1): bad_side, bad_qty, bad_price, off_tick,
+        // duplicate_client_id. The client_id is consumed by every new_order
+        // attempt (accepted or rejected for any reason after this point).
+        const bool duplicate = state.client_ids.count(*client_id) > 0;
+        state.client_ids.insert(*client_id);
+
+        const auto side = string_field(request, "side");
+        if (!side.has_value() || (*side != "buy" && *side != "sell")) {
+            return reject_new_order(connection_id, *client_id, "bad_side");
+        }
+        const auto qty = integer_field(request, "qty");
+        if (!qty.has_value() || *qty < 1 || *qty > 2147483647LL) {
+            return reject_new_order(connection_id, *client_id, "bad_qty");
+        }
+        std::optional<long long> price;
+        if (!is_market) {
+            price = integer_field(request, "price");
+            if (!price.has_value() || *price < 1 || *price > 2147483647LL) {
+                return reject_new_order(connection_id, *client_id, "bad_price");
             }
-            tick_size = static_cast<int>(value->integer);
+            if (*price % tick_size_ != 0) {
+                return reject_new_order(connection_id, *client_id, "off_tick");
+            }
         }
-        if (order.type == OrderType::LIMIT &&
-            (order.price_ticks <= 0 || order.price_ticks % tick_size != 0)) {
-            return reject(connection_id, message_sequence,
-                          order.price_ticks <= 0 ? RejectReason::INVALID_PRICE
-                                                 : RejectReason::OFF_TICK_PRICE,
-                          *order_id);
+        if (duplicate) {
+            return reject_new_order(connection_id, *client_id, "duplicate_client_id");
         }
 
-        int owner_id = 0;
-        RejectReason owner_reason = RejectReason::NONE;
-        if (!owner_for_request(connection_id, request, owner_id, owner_reason)) {
-            return reject(connection_id, message_sequence, owner_reason, *order_id);
+        if (state.owner_id == 0) {
+            state.owner_id = next_owner_id_++;
         }
-        order.owner_id = owner_id;
+
+        Order order;
+        order.order_id = next_order_id_++;
+        order.side = (*side == "buy") ? Side::BUY : Side::SELL;
+        order.type = is_market ? OrderType::MARKET : OrderType::LIMIT;
+        order.price_ticks = is_market ? 0 : static_cast<int>(*price);
+        order.original_quantity = static_cast<int>(*qty);
+        order.remaining_quantity = static_cast<int>(*qty);
+        order.owner_id = state.owner_id;
+
         const OrderResult result = engine_.submit(order);
+        // submit() can only reject here on duplicate/validation races that the
+        // protocol layer already screened; map defensively to a v1 rejection.
         if (result.status == OrderStatus::REJECTED) {
-            return reject(connection_id, message_sequence, result.reason, *order_id);
+            return reject_new_order(connection_id, *client_id, "bad_qty");
         }
 
         ResponseBatch batch;
-        std::ostringstream ack;
-        ack << "{\"type\":\"ack\",\"sequence\":" << message_sequence
-            << ",\"order_id\":" << result.order_id
-            << ",\"status\":" << simple_json::quote(to_string(result.status))
-            << ",\"remaining_qty\":" << result.remaining_quantity
-            << ",\"expired_qty\":" << result.expired_quantity << "}\n";
-        batch[connection_id] += ack.str();
+        {
+            std::ostringstream ack;
+            ack << "{\"type\":\"ack\",\"for\":\"new_order\",\"client_id\":"
+                << simple_json::quote(*client_id)
+                << ",\"order_id\":" << result.order_id
+                << ",\"status\":\"accepted\"}\n";
+            batch[connection_id] += ack.str();
+        }
+
+        // Fills in trade order: incoming order's fill first, then resting's.
+        // Both parties get a fill with the same trade_id; remaining is what
+        // that order has left after this trade.
         for (const Fill& fill : result.fills) {
             last_trade_price_ = fill.price_ticks;
             has_last_trade_ = true;
-            std::ostringstream fill_line;
-            fill_line << "{\"type\":\"fill\",\"sequence\":" << message_sequence
-                      << ",\"trade_id\":" << fill.trade_id
-                      << ",\"buy_order_id\":" << fill.buy_order_id
-                      << ",\"sell_order_id\":" << fill.sell_order_id
-                      << ",\"incoming_order_id\":" << fill.incoming_order_id
-                      << ",\"counterparty_order_id\":" << fill.counterparty_order_id
-                      << ",\"price_ticks\":" << fill.price_ticks
-                      << ",\"quantity\":" << fill.quantity << "}\n";
-            batch[connection_id] += fill_line.str();
+            const bool incoming_is_buy = fill.incoming_order_id == fill.buy_order_id;
+            const char* incoming_side = incoming_is_buy ? "buy" : "sell";
 
-            for (const auto& [other_id, session] : connections_) {
-                if (session.registered && session.owner_id == fill.counterparty_owner_id &&
-                    other_id != connection_id) {
-                    batch[other_id] += fill_line.str();
+            // Incoming remainder: fills are sequential, so use cumulative qty.
+            int incoming_filled = 0;
+            for (const Fill& prior : result.fills) {
+                if (&prior == &fill) break;
+                incoming_filled += prior.quantity;
+            }
+            const int incoming_remaining =
+                order.original_quantity - incoming_filled - fill.quantity;
+            batch[connection_id] +=
+                fill_line(fill, fill.incoming_order_id, incoming_side, incoming_remaining);
+
+            // Resting party: deliver to every connection owning that order
+            // (normally exactly one; self-trades deliver to the same one).
+            const int resting_id = fill.counterparty_order_id;
+            const char* resting_side = incoming_is_buy ? "sell" : "buy";
+            const int resting_remaining = engine_.order_remaining_quantity(resting_id);
+            for (const auto& entry : connections_) {
+                if (entry.second.owner_id != 0 &&
+                    entry.second.owner_id == fill.counterparty_owner_id) {
+                    batch[entry.first] +=
+                        fill_line(fill, resting_id, resting_side, resting_remaining);
                 }
             }
         }
-        append_book_update(batch, message_sequence);
+
+        if (is_market && result.remaining_quantity > 0) {
+            std::ostringstream cancelled;
+            cancelled << "{\"type\":\"cancelled\",\"order_id\":" << result.order_id
+                      << ",\"remaining\":" << result.remaining_quantity
+                      << ",\"reason\":\"market_unfilled\"}\n";
+            batch[connection_id] += cancelled.str();
+        }
+
+        ++seq_;
+        append_book_update(batch);
         return batch;
     }
 
     if (*type == "cancel") {
         const auto order_id = integer_field(request, "order_id");
-        if (!order_id.has_value()) {
-            return reject(connection_id, message_sequence, RejectReason::INVALID_REQUEST);
+        if (!order_id.has_value() || *order_id < 0 || *order_id > 2147483647LL) {
+            return malformed(connection_id);
         }
-        int owner_id = 0;
-        RejectReason owner_reason = RejectReason::NONE;
-        if (!owner_for_request(connection_id, request, owner_id, owner_reason)) {
-            return reject(connection_id, message_sequence, owner_reason, *order_id);
+        const int oid = static_cast<int>(*order_id);
+
+        // Reason precedence: unknown_order, already_filled, already_cancelled,
+        // not_owner.
+        const OrderStatus status = engine_.status_of(oid);
+        const bool known = engine_.has_seen_order(oid);
+        if (!known) {
+            return reject_cancel(connection_id, oid, "unknown_order");
         }
-        const CancelResult result = engine_.cancel_owned(*order_id, owner_id);
-        ResponseBatch batch;
+        if (status == OrderStatus::FILLED) {
+            return reject_cancel(connection_id, oid, "already_filled");
+        }
+        if (status == OrderStatus::CANCELLED || status == OrderStatus::REJECTED) {
+            return reject_cancel(connection_id, oid, "already_cancelled");
+        }
+        if (state.owner_id == 0 || engine_.order_owner(oid) != state.owner_id) {
+            return reject_cancel(connection_id, oid, "not_owner");
+        }
+
+        const CancelResult result = engine_.cancel(oid);
         if (!result.cancelled) {
-            batch = reject(connection_id, message_sequence, result.reason, *order_id);
-        } else {
-            std::ostringstream ack;
-            ack << "{\"type\":\"ack\",\"sequence\":" << message_sequence
-                << ",\"order_id\":" << result.order_id
-                << ",\"status\":\"CANCELLED\",\"cancelled_qty\":"
-                << result.cancelled_quantity << "}\n";
-            batch[connection_id] = ack.str();
+            return reject_cancel(connection_id, oid, "already_cancelled");
         }
-        append_book_update(batch, message_sequence);
+
+        ResponseBatch batch;
+        std::ostringstream ack;
+        ack << "{\"type\":\"ack\",\"for\":\"cancel\",\"order_id\":" << result.order_id
+            << ",\"status\":\"cancelled\",\"remaining\":" << result.cancelled_quantity
+            << "}\n";
+        batch[connection_id] += ack.str();
+        ++seq_;
+        append_book_update(batch);
         return batch;
     }
 
-    return reject(connection_id, message_sequence, RejectReason::UNKNOWN_MESSAGE_TYPE,
-                  0, "Supported types: connect, new_order, cancel, reset");
+    // Missing/unknown type, or a type participants do not send to the engine.
+    return malformed(connection_id);
 }
 
 }  // namespace exchange
