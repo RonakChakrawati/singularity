@@ -38,3 +38,5 @@ data/processed/*
 .vscode/settings.json
 settings.json
 c_cpp_properties.json
+
+python/REFERENCE_member1.md

@@ -4,7 +4,7 @@ Component owner: Member 1 `@Sudarshan-code-lab` (Quant Research Engineer). Assig
 
 ## What this component does
 
-It acquires daily NSE prices for an approved 50-stock universe and builds one clean Contract 1 table, `data/processed/prices.csv`, for downstream backtesting research. It does not contain a backtester, strategy, or analytics code yet.
+It acquires daily NSE prices for an approved 50-stock universe and builds one clean Contract 1 table, `data/processed/prices.csv`, for downstream backtesting research. The strategy and backtester entrypoints live at the repo root (`strategy/main.py`, `backtester/main.py`, configured in `horizon.yaml`), with tests in `python/tests/`.
 
 ## Responsibilities and boundaries
 
@@ -44,7 +44,7 @@ python/
     └── validation/            # schema_checks.py (stub)
 ```
 
-There are no `preprocessing/`, `tests/`, `source_client.py` or `run_pipeline` modules in this tree, despite earlier design-note plans for them.
+There are no `preprocessing/`, `source_client.py` or `run_pipeline` modules in this tree, despite earlier design-note plans for them (`python/tests/` holds backtester/strategy tests only).
 
 ## Dependencies and prerequisites
 
@@ -60,7 +60,7 @@ pip install pandas yfinance
 python python/data_pipeline/acquisition/downloader.py
 ```
 
-Observed 25 Dec 2026 (audit run): exit 0, `Total records: 61997`, `Companies downloaded: 50`, dates 2021-12-20 to 2026-12-24, `Failed: 0`. Generated files were removed after the audit; a fresh clone must rerun the command. There are no pytest tests in the repository yet, so there is no test command to run. Importing `downloader.py` executes the download (top-level script code) — do not import it as a library.
+Observed 25 Dec 2026 (audit run): exit 0, `Total records: 61997`, `Companies downloaded: 50`, dates 2021-12-20 to 2026-12-24, `Failed: 0`. Generated files were removed after the audit; a fresh clone must rerun the command. Backtester/strategy tests (stdlib-only) live in `python/tests/`; run `python -m pytest python -q` from the repo root. Importing `downloader.py` executes the download (top-level script code) — do not import it as a library.
 
 Troubleshooting: `FileNotFoundError` for `companies.csv` means the command was not run from the expected layout (paths resolve from the script location, so run the file path as above). Empty downloads are reported per symbol and listed in `failed_downloads.csv` if any occur.
 
@@ -74,7 +74,7 @@ Troubleshooting: `FileNotFoundError` for `companies.csv` means the command was n
 | Guide §9 checks + quality/coverage/acquisition reports | Not implemented | `schema_checks.py` stub raises `NotImplementedError` (verified 25 Dec 2026); other check modules do not exist |
 | Split/bonus adjustment by this codebase | Relies on source adjustment | `auto_adjust=False, actions=False`; basis recorded as split-adjusted/no dividend adjustment. No action log or hand-worked example committed |
 | Second-source 20-row spot check | Planned, not run | Design notes only |
-| Backtester / strategy / statistics | Not started | No files |
+| Backtester / strategy | Implemented (branch `feature/backtester-strategy`) | `strategy/main.py` + `backtester/main.py` + `horizon.yaml`; pytest in `python/tests/` (header-only weights, next-open+cost hand calc, R10 missing-close, latest-weights-before-same-open, strategy truncation) |
 
 ## Known limitations and unfinished work
 

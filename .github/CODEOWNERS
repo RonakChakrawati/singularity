@@ -10,6 +10,9 @@
 
 # Python research/backtesting and data pipeline (Member 1 owner; Member 2 validator)
 /python/               @Sudarshan-code-lab @RonakChakrawati
+/strategy/             @Sudarshan-code-lab @RonakChakrawati
+/backtester/           @Sudarshan-code-lab @RonakChakrawati
+/horizon.yaml          @Sudarshan-code-lab @RonakChakrawati
 /data/                 @Sudarshan-code-lab @RonakChakrawati
 /config/               @Sudarshan-code-lab @RonakChakrawati
 /docs/data_info/       @Sudarshan-code-lab @RonakChakrawati

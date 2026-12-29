@@ -1,0 +1,4 @@
+# Submission config (must match merged main exactly).
+# Paths are relative to the repository root.
+strategy: strategy/main.py
+backtester: backtester/main.py

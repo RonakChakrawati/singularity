@@ -2,7 +2,7 @@
 
 Validation record for Singularity. Rules: builder self-testing is labelled as such; independent validation is recorded only when a different team member actually performs it; compilation is never recorded as functional test evidence. This top-level file is the canonical validation record (Git + Data Guide §2/§11): one entry/section per component, each naming its builder and validator. The Python component record is consolidated in the Python section below (moved from `python/VALIDATION.MD` on 25 Dec 2026 without changing its content; that path now holds a pointer).
 
-**Last updated:** 2026-12-25 (IST)
+**Last updated:** 2026-12-29 (IST)
 **Independent validator sign-offs completed:** none, for any component.
 
 ## Consolidated validation status
@@ -71,6 +71,7 @@ From earlier records, still `NOT RUN`: full/partial match book-state assertions 
 | Split/bonus adjustment with one hand-worked example | Member 1 | — | `Pending confirmation` / not evidenced: reliance on Yahoo split-adjusted history is documented, but no corporate-action log or hand-worked example is committed |
 | Second-source 20-row comparison | Member 1 | — | NOT RUN (planned Day 9 in design notes) |
 | Backtester / strategy / analytics | Member 1 | — | Not started in repository |
+| Backtester / strategy (branch `feature/backtester-strategy`) | Member 1 (`@Sudarshan-code-lab`) | Member 2 (`@RonakChakrawati`) — pending | Self-tested 2026-12-29: `python -m pytest python -q` → 8 passed (header-only weights, next-open+cost hand calc = 10900, R10 missing-close marked at last known close, latest-weights-before-same-open, strategy truncation invariance, horizon.yaml paths); `python -m compileall -q python strategy backtester` OK; CLI smoke of both root entrypoints OK. Independent sign-off pending |
 
 
 ### Preserved Python run history (consolidated from `python/VALIDATION.MD`, 25 Dec 2026)
