@@ -83,3 +83,20 @@ Troubleshooting: `FileNotFoundError` for `companies.csv` means the command was n
 - Raw per-symbol files written by the downloader are parsed/renamed CSVs, not untouched provider responses, and are overwritten on rerun (no skip-existing). Treat `data/raw/Historical/` as rebuildable cache, not an immutable raw archive, until the planned acquisition log exists.
 - Survivorship bias: the universe comes from today's NIFTY 500 list; delisted/failed stocks are absent by construction.
 - Decisions DEC-001…DEC-008 in [../docs/data_info/decisions.md](../docs/data_info/decisions.md) are still marked `proposed`.
+
+## Status note — 30 December 2026
+
+The current tree also contains `strategy/main.py`, `backtester/main.py`, and
+their tests. Those entrypoints are separate from the acquisition pipeline and
+are configured in `horizon.yaml`. The latest-main audit compiled these modules;
+pytest was unavailable in that local environment. The hosted workflow installs
+pytest on its Ubuntu runner. Merged PR #17 adds `bots/main.py` and
+`bots/README.md`; its builder-reported fake-simulator checks are not independent
+validation, and no live C++ engine test is recorded. The data pipeline does not
+provide a Python-to-C++ exchange client or session runner.
+
+The backtester source uses floating-point share quantities when targeting
+weights. It applies a cost rate to both buy and sell notional and uses next
+trading-day open execution, but it does not enforce whole-share sizing or a
+non-negative cash constraint. These Week 1 requirements remain `Not Verified`
+or incomplete rather than being inferred from the presence of tests.

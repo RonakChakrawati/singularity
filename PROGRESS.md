@@ -4,7 +4,7 @@
 
 > Organiser requirement: at every formal checkpoint, produce a **Progress PDF** showing what the team has done so far, who built each component, and who validated each component. No daily Progress PDF or separate daily progress report is required.
 
-**Last updated:** 2026-12-25 (IST) — documentation audit against `origin/main` `5560a9c`; see §H. Earlier day records in §D are retained as written contemporaneously; where they say work was "not confirmed pushed/merged", §A/§H supersede that with the verified PR record.
+**Last updated:** 2026-12-30 (IST) — documentation reconciled on `docs/reconcile-main-2026-12-30`, based on `origin/main` at `77b2cda`. Sections D, H and I retain their dated historical records; §J records the latest-main evidence reviewed for this reconciliation.
 **Status labels:** `Complete`, `Partially Complete`, `Pending`, `Not Verified`. `Not Verified` means no evidence is recorded in this repository; it does not prove that work did not happen elsewhere. Implementation completion, testing completion and documentation completion are recorded separately in §D.
 
 ## A. Project Overview
@@ -14,15 +14,15 @@
 | Project name | Singularity |
 | Team members | Member 1 — Quant Research Engineer (Python); Member 2 — Trading Systems Engineer (C++); Member 3 — Quant Execution Engineer (Python + integration) |
 | Project objective | Research/backtesting half (NSE data, strategy, backtester, statistics) and a separate exchange/execution half (limit order book, matching engine, market-making bot, simulated traders, repeatable sessions). The existing 28-day plan is preserved. |
-| Current overall status | **Plan Days 1–8 partially implemented; Week 0 and Week 1 organiser gates not fully met.** **Member 2 (C++):** Days 1–5 merged (PRs #2, #3, #7, #9), Day 6 cancellation/FIFO inspection merged via PR #10 (`fe64605`), Day 7 checks + Day 8 `get_best_opposing_order`/`update_order`/`get_order` merged via PR #12 (`5009539`, `c6481e4`, `b5ceb39` merge), initial `MatchingEngine::match_order` merged via PR #13 (`447e5ce`, 25 Dec 2026). Builder `assert` checks Tests 1–29 pass in a clean 25 Dec 2026 audit build; MatchingEngine compiles but has no repository tests and does not update book quantities after trades. **Member 1 (Python):** universe (PR #5), pipeline/config/Contract 1/downloader merged via PR #8 (`d40c796`), bulk-data cleanup via PR #11 (`34086ea`). One-command rebuild observed in audit 25 Dec 2026 (61,997 rows, 50/50 symbols); Guide §9 check modules/reports, hand-worked split adjustment and independent sign-off still missing. Decisions DEC-001…008 remain `proposed`. **Member 3:** absent — no contribution yet, as of 25 Dec 2026 (no files, commits or merged PRs on `main`); Week 0 gate still pending. **Repo controls:** CODEOWNERS and PR template are present on main; the ruleset still requires 0 approvals, and no CI workflow or required CI check is present on main. A draft GitHub Actions workflow exists in the current uncommitted working tree. No independent validator sign-off exists for any component. Progress PDF created 25 Dec 2026 at `reports/Progress.pdf` (this documentation audit; uncommitted until the team commits it).
+| Current overall status | **The project is partially complete.** This branch starts at latest fetched `origin/main` `77b2cda`, which includes PRs #17–#22 after PR #18. **Member 2 (C++):** order book, stateful matching, protocol handling, TCP server, Windows/MSVC workflow and four CTest targets are present; latest-main local CTest and compile checks are recorded in `VALIDATION.md`, and hosted run `52581294018` passed all three jobs on this exact base `77b2cda`. **Member 1 (Python):** acquisition, Contract 1 export, strategy and backtester source/tests are present; Guide §9 checks/reports, adjustment evidence, second-source validation and independent sign-off remain pending. **Member 3:** `bots/main.py` and `bots/README.md` are present; builder-reported fake-simulator evidence exists, but independent validation and live-engine/session validation are not recorded. Exact organiser Contract 2 compliance remains unverified because `docs/contract2_v1.md` and `docs/schemas/` are absent from inspected refs. No independent validator sign-off is recorded. |
 
 ## B. Team Progress
 
-| Member | Assigned Component | Work Completed (verified on `main`) | Current Status | Next Task |
+| Member | Assigned Component | Work Completed (verified in this checkout) | Current Status | Next Task |
 |---|---|---|---|---|
-| Member 1 `@Sudarshan-code-lab` | NSE data pipeline, cleaning, corporate actions, backtester, strategy research, analytics | PR #5 (`d97a719`): stratified 50-stock EQ universe selection. PR #8 (`d40c796`): `config/data.yaml`, Contract 1 docs, downloader scripts merged — but 54 bulk/generated artifacts were also committed. PR #11 (`34086ea`): artifacts untracked, `.gitignore` fixed, pipeline docs aligned. Audit rebuild 25 Dec 2026: 61,997 rows / 50 symbols from the documented command. | `Partially Complete` — acquisition implemented; §9 checks/reports, adjustment log + hand-worked example, second-source check, backtester and independent sign-off pending. All decisions DEC-001…008 still `proposed`. | Implement Guide §9 checks + logs; align downloader with `config/data.yaml` claims; record adjustment evidence; obtain Member 2 sign-off. |
-| Member 2 `@RonakChakrawati` | Order model, LOB, matching engine, lifecycle, execution reports, C++ tests | Days 1–8 merged (PRs #2, #3, #7, #9, #10, #12, #13): types/CMake, resting OrderBook with FIFO/best/cancel, `get_order`/`update_order`/best-opposing retrieval (Tests 15–29), initial single-trade `MatchingEngine::match_order` with resting-price convention. Tests are `assert` checks in `main.cpp` (builder-run). | `Partially Complete` — OrderBook implemented/self-tested; MatchingEngine initial scope only (no quantity updates, no multi-order matching, no repo tests for it); no formal test framework/CI; no Member 3 validation. | Add MatchingEngine quantity/book updates + dedicated tests; choose test framework/CI; freeze Contract 2 with Member 3. |
-| Member 3 `@gangesh3` | Market-making bot, noise/informed traders, risk controls, session runner, Python–C++ integration | **Absent — no contribution yet** as of 25 Dec 2026 (no files, commits or merged PRs on `main`). | `Not Verified` / Not started — responsibilities unchanged; listed as absent, not as failed work. | First merged PR (Week 0 gate) when Member 3 returns; bot/session/integration per plan; independent validation of Member 2 C++. |
+| Member 1 `@Sudarshan-code-lab` | NSE data pipeline, cleaning, corporate actions, backtester, strategy research, analytics | Universe, downloader, Contract 1 docs, strategy, and backtester files are tracked. The 25 December rebuild produced 61,997 rows for 50 symbols. | `Partially Complete` — acquisition and export work; §9 checks/reports, adjustment evidence, second-source check, analytics, and independent sign-off remain pending. | Implement the pending data checks and reports, record adjustment evidence, and obtain validation. |
+| Member 2 `@RonakChakrawati` | Order model, LOB, matching engine, lifecycle, execution reports, C++ tests | OrderBook, `MatchingEngine::submit()`, protocol handler, TCP server, Windows socket shim, matching/protocol tests, and TCP integration test are tracked. | `Partially Complete` — local CTest passed all four entries. Exact organiser Contract 2 compliance and independent validation remain unverified. | Compare the implementation with the missing organiser spec and schemas, then obtain independent validation. |
+| Member 3 `@gangesh3` | Market-making bot, noise/informed traders, risk controls, session runner, Python–C++ integration | `bots/main.py` and `bots/README.md` are tracked in the current tree through merged PR #17. | `Partially Complete` — builder-reported fake-simulator evidence exists; independent validation and live-engine/session evidence are not recorded. | Validate the bot against the C++ engine and organiser simulator, then record Member 1 sign-off. |
 
 ## C. 28-Day Plan Status
 
@@ -187,9 +187,9 @@ Validation ring: Member 1 is validated by Member 2; Member 2 by Member 3; Member
 | Component | Built By | Validated By | Validation Result | Evidence |
 |---|---|---|---|---|
 | C++ OrderBook | Member 2 | Member 3 — not performed | Self-tested only. Tests 1–29 `assert` checks pass builder/audit runs (latest observed 25 Dec 2026, exit 0). | PRs #7/#9/#10/#12; `VALIDATION.md` T1–T29 |
-| C++ MatchingEngine | Member 2 | Member 3 — not performed | Implemented (single-trade scope); `NOT RUN` in repository tests; quantity-update behaviour not implemented. | PR #13 `447e5ce`; `VALIDATION.md` M1–M6 |
+| C++ MatchingEngine | Member 2 | Member 3 — not performed | Implemented through `submit()`; current-tree automated tests pass, but independent validation is pending. | PR #18 `bca8aed`; `VALIDATION.md` latest-main verification |
 | NSE data pipeline | Member 1 | Member 2 — audit run 25 Dec 2026, sign-off Pending confirmation | Rebuild observed (61,997 rows, 50/50); §9 repository checks NOT RUN (stub). | PRs #5/#8/#11; `VALIDATION.md` (Python section) |
-| Bot / simulation / integration | Member 3 — absent, no contribution yet | Member 1 — not performed | `Not Verified`; nothing implemented on `main`. | No files/PRs found |
+| Bot / simulation / integration | Member 3 — bot tracked in current tree | Member 1 — not performed | `Partial`; no independent or live-engine validation recorded. | PR #17 `d0256b1`; bot README builder-reported harness evidence |
 
 ## F. Checkpoint History
 
@@ -216,18 +216,20 @@ Only meaningful milestones are recorded below; dates are IST. No formal organise
 
 | Blocker | Owner | Next Action |
 |---|---|---|
-| MatchingEngine incomplete: no resting/incoming quantity updates, no consumed-order removal, no multi-order/multi-level matching, no remainder policy | Member 2 | Implement via `update_order`, add dedicated MatchingEngine tests first (currently NOT RUN) |
-| No formal C++ test framework or CI on `main` (`assert`-only checks, disabled under `NDEBUG`; draft Actions workflow exists uncommitted in the working tree, untested/unmerged) | Member 2 / Team | Validate the GitHub Actions workflow, merge it through a PR, and configure it as a required status check. Adopt a formal C++ test framework separately. |
+| Exact organiser Contract 2 compliance is unverified | Member 2 / Team | Compare the implementation with `docs/contract2_v1.md` and `docs/schemas/` when the missing artifacts are supplied. |
+| C++ test programs use `assert` checks | Member 2 / Team | Keep Debug validation enabled and consider a non-assert test framework. The current workflow runs four CTest entries. |
+| Required-check enforcement is not recorded | Team | Hosted run `52581294018` passed all three jobs on `77b2cda`; configure and verify the required status check in the GitHub ruleset. |
 | `main` ruleset allows merge with 0 approvals + squash; CODEOWNERS present but not enforced by approval rule | Team (repo owner) | Set 1 required approval + code-owner review, merge-commit only, required CI check (Git + Data Guide §2/§4) |
-| Member 3 absent (no contribution yet): no merged PR (Week 0 gate); bot/traders/session/integration not started; Member 2 has no independent validator sign-off | Member 3 (when available) | First merged PR; agree/freeze Contract 2 with Member 2; independent C++ validation |
+| Bot is implemented, but session runner/traders and live-engine validation are not evidenced; Member 2 still has no independent validator sign-off | Member 3 / team | Validate the bot against the engine and organiser simulator; record the C++ sign-off |
 | Python Guide §9 checks/reports not implemented; hand-worked split adjustment and 20-row second-source check not evidenced; DEC-001…008 still `proposed` | Member 1 (+ Member 2 validator) | Implement checks + logs, adjustment example/log, second-source comparison; mark decisions agreed/replaced; sign off in `VALIDATION.md` (Python section) |
-| Contract 2 (TCP JSON Lines) not implemented/frozen on `main` | Member 3 + Member 2 | Freeze protocol (Guide02 §10 governs over handbook recommendation where they differ); implement separately from matching code |
-| Tick-size conversion, order types beyond limit, time-in-force, self-trade policy, fee model unresolved | Team | Record in design note / decisions before implementation |
+| Bot source is present, but trader/session runner and Python–C++ integration evidence are not recorded | Member 3 | Validate the bot boundary against the C++ server and organiser simulator. |
+| Exact Contract 2 schema comparison is blocked by missing organiser files | Member 3 + Member 2 | Preserve the implemented behavior record and compare it with the organiser files when available. |
+| Time-in-force beyond the current limit and market remainder rules, fee model, persistence, and multi-instrument support remain out of scope | Team | Record any future scope change in the design note and decisions log. |
 | No `week1` annotated tag; no GitHub issues used for cross-team audit | Team | Create tag at Week 1 checkpoint once gate items are honestly met; use issues for bugs |
 | Local-only branches exist (`feat/engine-matching-ci`, `docs/compliance-audit`) and are **not** on `origin`/`main` | Member 2 | Decide whether to submit or discard; documentation in this audit does not count them as project state |
 | Formal organiser checkpoint dates `Not Verified` | Team | Confirm from organiser; do not invent dates |
 
-Immediate next actions: (1) Member 2 completes MatchingEngine quantity updates + tests; (2) Member 1 implements §9 checks/logs; (3) Member 3 opens first PR and freezes Contract 2; (4) repo owner tightens ruleset + adds CI; (5) team commits this documentation audit and creates the `week1` tag only when the gate is met.
+Immediate next actions: (1) compare the C++ wire behavior with the missing organiser Contract 2 files; (2) Member 1 implements §9 checks and logs; (3) Member 3 adds the bot/session/integration component; (4) the repo owner runs CI remotely and configures required checks; (5) record independent sign-offs before claiming completion.
 
 ## H. Chronological Execution Record (auditable)
 
@@ -246,9 +248,76 @@ Actual execution progress, separate from the plan in §C. Dates are commit/PR da
 | 2026-12-25 | Member 2 | C++ | Initial `MatchingEngine::match_order` (`447e5ce`, PR #13) | Compiled; no repo tests; audit probe only | Implemented (initial); quantity updates Pending |
 | 2026-12-25 | Member 2 (audit) | Python | Rebuild verification run (no code change) | 61,997 rows; §9 ad-hoc results in `VALIDATION.md` (Python section) | Evidence recorded; sign-off Pending confirmation |
 | 2026-12-25 | Member 2 (audit) | Docs | Documentation audit: READMEs, VALIDATION, design note, compliance matrix, Progress PDF | This file + `reports/Progress.pdf` (uncommitted at audit time) | In progress (working tree) |
-| — | Member 3 | Integration | **Absent — no contribution yet** (nothing on `main`) | No commits/PRs | Absent / Not started |
-| — | Member 1 | Backtester | Nothing in repository | No files | Not started |
-| — | All | Validation | No independent sign-offs | PR reviews: none on #12/#13 | Pending |
+| 2026-12-29 local snapshot | Member 3 | Integration | **Absent from the checked-out branch**; later merged PR #17 on `origin/main` adds the bot | No local files; PR #17 builder evidence is recorded separately | Historical local snapshot; remote now Partial |
+| 2026-12-25 local snapshot | Member 1 | Backtester | Source was not included in the earlier checkpoint description; current checkout tracks `strategy/main.py`, `backtester/main.py` and tests | Later source inspection and CI evidence supersede this row | Historical record; current implementation Partial |
+| 2026-12-29 local snapshot | All | Validation | No independent sign-offs recorded | PR #18 review found issues; no completed re-review | Still Pending |
+
+## I. Current branch correction — 29 December 2026
+
+This section records the state of `integration/week1-engine` at `f3b18d1`.
+It supersedes the older C++ status summaries above when they describe the
+25 December pre-matching implementation. It does not rewrite the historical
+Day 1–8 records.
+
+| Area | Current evidence | Status |
+|---|---|---|
+| OrderBook | The original 29 `assert` checks cover insertion, best prices, FIFO order, cancellation, opposing-order selection, quantity updates, and empty-level removal. | Locally passed |
+| MatchingEngine | `submit()` validates orders, matches across price levels in price-time order, records resting-price fills, updates quantities, removes filled orders, rests limit remainders, expires market remainders, tracks terminal status, and rejects duplicate IDs. | Implemented; locally tested |
+| Ownership | `cancel_owned()` checks the connection owner. The current implementation allows same-owner matches; the organiser's self-trade policy is unverified because the supplied Contract 2 specification is absent. | Implemented; locally tested |
+| Protocol | `new_order`, `cancel`, and `reset` use newline-delimited JSON. The handler emits acknowledgements, fills, cancellations, errors, and top-five book updates with sequence numbers. | Implemented; locally tested |
+| TCP server | The server uses per-client buffers, polling, fragmented-line handling, oversized-line rejection, disconnect persistence, and Windows Winsock support. | Implemented; local TCP test passed |
+| CI | `.github/workflows/ci.yml` defines Ubuntu C++, Windows/MSVC C++, and Python jobs; hosted run `52581294018` passed all three jobs on `77b2cda`. | Workflow and hosted result recorded; required-check enforcement unverified |
+| Python | Acquisition and Contract 1 export remain implemented. The 25 December rebuild produced 61,997 rows for 50 symbols. | Partially complete |
+| Strategy and backtester | `strategy/main.py`, `backtester/main.py`, and their tests are tracked. | Present; local pytest unavailable |
+| Bot and session integration | `bots/` is tracked; a session runner/trader component remains unverified. | Partial | Builder-reported bot harness evidence exists; no live-engine/session validation or independent sign-off. | PR #17 `d0256b1`; bot README |
+| Contract 2 evidence | `docs/contract2_v1.md` and `docs/schemas/` are absent from the checkout and inspected local refs. | Exact compliance unverified |
+| Independent validation | No independent validator sign-off is recorded for any component. | Pending |
+
+Local C++ verification used macOS arm64, Apple clang 21.0.0, CMake 4.3.0, and
+localhost socket access. All four CTest entries passed. Python compileall passed;
+pytest could not start because the module is not installed in the audit
+environment.
+
+## J. Latest remote-state audit — 30 December 2026
+
+This dated addendum records the latest-main state reviewed on 30 December 2026.
+Historical branch-specific observations remain in §I and the dated validation
+rows.
+
+| Reference | State observed | Interpretation |
+|---|---|---|
+| Reconciliation branch | `docs/reconcile-main-2026-12-30` based on `77b2cda` | Current documentation working branch created from latest fetched `origin/main`. |
+| Latest `origin/main` | `77b2cda` | Includes merged PRs #17–#22 after PR #18: bot files plus four exchange-hardening rounds. |
+| PR #18 | Merged 29 Dec 2026 as `bca8aed`; 5 commits, 22 files | The implementation landed, but its recorded Member 3 review identified Contract 2/protocol and CI gaps. No later independent re-review is recorded in the PR comments. |
+| PR #17 | Merged 29 Dec 2026 as `d0256b1` | Adds Member 3's `bots/main.py` and `bots/README.md`; builder-reported fake-simulator checks are not independent validation. |
+| PRs #19–#22 | Merged 29 Dec 2026 | Harden cancel-ID semantics, 4096-byte framing, UTF-8/character counting and strict JSON behavior. |
+| Hosted CI | Run `52581294018` on `77b2cda` | Ubuntu C++, Windows/MSVC C++, and Python jobs all completed successfully on the base commit. This is hosted CI evidence, not independent component sign-off. |
+
+Fresh audit evidence from an archive of `origin/main` at `77b2cda`:
+
+- `cmake -S <archived>/cpp -B <archived>/cpp/build` and `cmake --build <archived>/cpp/build --parallel` completed with all four targets: `exchange`, `engine`, `matching_engine_tests`, and `protocol_tests`.
+- `ctest --test-dir <archived>/cpp/build --output-on-failure` passed all four registered tests after the TCP test was rerun with localhost socket access.
+- `python3 -m compileall -q <archived>/python <archived>/strategy <archived>/backtester <archived>/bots` passed.
+
+The latest remote source still has these boundaries: `ProtocolHandler` assigns
+sequential IDs beginning at 1 and reset returns the counter to 1; the engine
+permits same-owner matches; `seen_ids` and `terminal_statuses` are present;
+there is no dedicated active-order location index; and `match_order()` remains
+a separate helper from stateful `submit()`. These are implementation facts,
+not proof of exact organiser-contract compliance. The organiser's self-trade
+policy and the exact Contract 2 schemas remain unverified because
+`docs/contract2_v1.md` and `docs/schemas/` are absent from the checkout and
+all inspected reachable refs.
+
+Current blockers and owners:
+
+| Blocker | Owner | Status / next step |
+|---|---|---|
+| Session runner/trader implementation and live bot-engine validation are not evidenced | Member 3 / team | Validate the bot against the engine and organiser simulator; document any session component when available. |
+| Exact Contract 2 specification/schema comparison | Member 2 + team | Obtain the organiser artifacts and compare the final wire behavior before claiming compliance. |
+| Independent sign-off | Assigned validators | Member 3 must independently validate C++; Member 1 must validate the bot; Member 2 must sign off Python when evidence is rerun. |
+| Week 1 evidence | Member 1 / Member 2 / team | Add missing worksheet/scenario fixtures, Guide §9 logs, adjustment example and second-source check, or document the agreed equivalent. |
+| Submission readiness | Team | Test the final Docker image and every Horizon entrypoint; no Docker build or Horizon execution is evidenced in this audit. |
 
 ## Maintenance
 
